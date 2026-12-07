@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "auditedOn": "2026-11-17",
+  "auditedOn": "2026-12-07",
   "minecraftVersion": "1.26.65",
   "minecraftProtocol": 2225,
   "protocolReference": "https://mojang.github.io/bedrock-protocol-docs/changelog/#12665",
@@ -9,7 +9,7 @@
       "module": "github.com/sandertv/gophertunnel",
       "path": "gophertunnel",
       "upstream": "https://github.com/Sandertv/gophertunnel",
-      "commit": "e2251a60f71d5faa9784d6a4bc817c117cb6af78",
+      "commit": "9a1b0b460a14a052c8900ba929db14c700f352e0",
       "localChanges": "CraftBox transport/capture/export hooks; shared HTTP probe/offer client and dial metadata; compatible patch-version announcement"
     },
     {
@@ -45,14 +45,14 @@
       "module": "github.com/pion/webrtc/v4",
       "path": "webrtc",
       "upstream": "https://github.com/pion/webrtc",
-      "commit": "0e35f8059c5a7cb2002b53f8b2017f8148ee2fc7",
-      "tag": "v4.2.26",
+      "commit": "96acb16fcd2d00ec0c8a3ac372b078d73ae4722f",
+      "tag": "v4.2.29",
       "localChanges": "Allow data-only DTLS without SRTP and retain regression coverage"
     }
   ],
   "selectedTransportModules": {
-    "github.com/pion/webrtc/v4": "v4.2.26",
-    "github.com/pion/ice/v4": "v4.4.8",
-    "github.com/pion/dtls/v3": "v3.1.15"
+    "github.com/pion/webrtc/v4": "v4.2.29",
+    "github.com/pion/ice/v4": "v4.4.10",
+    "github.com/pion/dtls/v3": "v3.1.16"
   }
 }
