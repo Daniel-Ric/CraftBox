@@ -253,7 +253,7 @@ The backend is written in Go. The desktop uses Wails, React and TypeScript, with
 
 ### Set up the repository
 
-Install Git, Go **1.26.10** or a compatible toolchain, Node.js **22**, npm and Python **3.13** for the verified asset preparation workflow. Windows desktop users need WebView2 Runtime. Linux desktop development requires GTK 3 and WebKitGTK 4.1 development packages, including the platform's compiler and `pkg-config` tooling.
+Install Git, Go **1.27.4** or a compatible toolchain, Node.js **22.22.2 or newer in the 22.x series**, npm and Python **3.13** for the verified asset preparation workflow. Windows desktop users need WebView2 Runtime. Linux desktop development requires GTK 3 and WebKitGTK 4.1 development packages, including the platform's compiler and `pkg-config` tooling.
 
 ```powershell
 git clone --recurse-submodules https://github.com/Daniel-Ric/CraftBox.git
