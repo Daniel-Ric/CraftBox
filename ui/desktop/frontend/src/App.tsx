@@ -89,6 +89,9 @@ import type {
   ChunkBounds,
 } from "./bridge";
 import WorldMap from "./WorldMap";
+import type { AtlasMapHandle } from "./AtlasMap";
+import type { MapEntry } from "./map-view-transition";
+import { useAtlasTransition } from "./use-atlas-transition";
 import WorldComposer from "./WorldComposer";
 import {
   dispatchWorkspaceAction,
@@ -324,7 +327,9 @@ export default function App() {
   const [mapSceneFocus, setMapSceneFocus] = useState<{
     worldId: string;
     point: [number, number, number];
+    entry?: MapEntry;
   }>();
+  const liveAtlas = useRef<AtlasMapHandle>(null);
   const worldSessionActive = useRef(false),
     minecraftOpened = useRef<number | undefined>(undefined);
   const [bootstrap, setBootstrap] = useState<Bootstrap>(),
@@ -1079,6 +1084,17 @@ export default function App() {
       ? (state.activeWorldId ?? "")
       : (state.worlds.at(-1)?.id ?? "");
   const selectedWorld = state.worlds.find((world) => world.id === viewWorldID);
+  const liveTransition = useAtlasTransition(mapMode === "3d", `${viewWorldID}:${mapGeneration}`);
+  function openLive3D(point = liveAtlas.current?.center()) {
+    if (mapMode === "3d") return;
+    const frame = liveAtlas.current?.transitionFrame(point);
+    const entry = liveTransition.begin(frame);
+    setMapSceneFocus(point && frame ? { worldId: viewWorldID, point, entry } : undefined);
+    if (point && frame) setSceneCentered(false);
+    setRegionEditor(false);
+    setSpawnEditor(false);
+    setMapMode("3d");
+  }
   const canEditWorld =
     !!selectedWorld &&
     (selectedWorld.state === "finished" ||
@@ -1499,11 +1515,7 @@ export default function App() {
                 <Button
                   variant={mapMode === "3d" ? "secondary" : "ghost"}
                   aria-pressed={mapMode === "3d"}
-                  onClick={() => {
-                    setMapMode("3d");
-                    setRegionEditor(false);
-                    setSpawnEditor(false);
-                  }}
+                  onClick={() => openLive3D()}
                 >
                   3D
                 </Button>
@@ -1726,10 +1738,16 @@ export default function App() {
                           : undefined
                       }
                       onCenteredChange={setSceneCentered}
+                      mapEntry={mapSceneFocus?.worldId === viewWorldID ? mapSceneFocus.entry : undefined}
+                      onEntryFrame={() => {
+                        liveTransition.reveal();
+                        setMapSceneFocus((focus) => focus?.entry ? { ...focus, entry: undefined } : focus);
+                      }}
                     />
                   </Suspense>
                 ) : (
                   <WorldMap
+                    ref={liveAtlas}
                     emptyDescription="Start a world capture in the main CraftBox window. Terrain appears here as chunks arrive."
                     capturePoints={selectedWorld?.capturePoints}
                     key={`${viewWorldID}:${mapGeneration}`}
@@ -1744,11 +1762,7 @@ export default function App() {
                           }
                         : undefined
                     }
-                    onOpen3D={(point) => {
-                      setMapSceneFocus({ worldId: viewWorldID, point });
-                      setSceneCentered(false);
-                      setMapMode("3d");
-                    }}
+                    onOpen3D={openLive3D}
                     player={selectedWorld?.player ?? state.player}
                     hasPlayer={selectedWorld?.hasPlayer ?? state.hasPlayer}
                     selecting={regionEditor && !regionBusy}
@@ -1770,6 +1784,7 @@ export default function App() {
                     }
                   />
                 )}
+                <div ref={liveTransition.overlay} className="map-transition-layer" aria-hidden="true" />
                 {spawnEditor && (
                   <aside
                     className="region-editor"

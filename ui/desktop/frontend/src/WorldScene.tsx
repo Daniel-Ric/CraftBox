@@ -25,6 +25,7 @@ import { SceneDecoder } from "./scene-decoder";
 import { FrameQueue } from "./scene-queue";
 import type { DecodedChunk } from "./scene-wire";
 import { modelFrame } from "./scene-camera";
+import { animateMapOrbit, mapCameraDistance, overheadOffset, type MapEntry } from "./map-view-transition";
 import {PreviewPerformance} from "./preview-performance";
 import { billboardAttributes } from "./scene-billboard";
 import { foliageAttributes, installFoliageLighting } from "./foliage-lighting";
@@ -51,6 +52,8 @@ export default function WorldScene({
   onCenteredChange,
   initialFocus,
   capturePoints,
+  mapEntry,
+  onEntryFrame,
 }: {
   worldId: string;
   name: string;
@@ -60,6 +63,8 @@ export default function WorldScene({
   onCenteredChange?: (enabled: boolean) => void;
   initialFocus?: [number, number, number];
   capturePoints?: CapturePoint[];
+  mapEntry?: MapEntry;
+  onEntryFrame?: () => void;
 }) {
   const count = new Intl.NumberFormat(useLocale());
   const host = useRef<HTMLDivElement>(null),
@@ -80,6 +85,7 @@ export default function WorldScene({
     const element = host.current;
     if (!element || !worldId) {
       setLoading(false);
+      onEntryFrame?.();
       return;
     }
     let renderer: THREE.WebGLRenderer;
@@ -93,6 +99,7 @@ export default function WorldScene({
         "The 3D view requires WebGL. Check hardware acceleration or use the 2D map.",
       );
       setLoading(false);
+      onEntryFrame?.();
       return;
     }
     const scene = new THREE.Scene();
@@ -223,7 +230,11 @@ export default function WorldScene({
     let initialCycleComplete = false,
       userNavigated = false;
     let boundsChanged = false;
+    let entryOrbit: ReturnType<typeof animateMapOrbit>;
+    let entryFrame = false;
     const navigationStarted = () => {
+      entryOrbit?.kill();
+      entryOrbit = undefined;
       userNavigated = true;
     };
     controls.addEventListener("start", navigationStarted);
@@ -262,12 +273,12 @@ export default function WorldScene({
     engine.current = {
       retry: () => {},
       fit: () => {
-        userNavigated = true;
+        navigationStarted();
         fit();
       },
       player: (position) => {
         if (centerLocked) return;
-        userNavigated = true;
+        navigationStarted();
         needsRender = true;
         const center = new THREE.Vector3(...position).sub(
           origin ?? new THREE.Vector3(),
@@ -280,7 +291,10 @@ export default function WorldScene({
         centerLocked = enabled;
         controls.enablePan = !enabled;
         keys.clear();
-        if (enabled) fit(true);
+        if (enabled) {
+          navigationStarted();
+          fit(true);
+        }
         else lockedCenter = undefined;
         updateLanguage();
         needsRender = true;
@@ -315,7 +329,7 @@ export default function WorldScene({
       keys.add(event.code);
       if (cameraConsumesKey(shortcutProfile, keys, event.code, false)) {
         if (centerLocked) { keys.clear(); event.preventDefault(); return; }
-        userNavigated = true; event.preventDefault(); event.stopPropagation();
+        navigationStarted(); event.preventDefault(); event.stopPropagation();
       }
     };
     const keyup = (event: KeyboardEvent) => keys.delete(event.code);
@@ -463,6 +477,11 @@ export default function WorldScene({
         markerLayer?.updateScale(camera, element.clientHeight);
         renderer.render(scene, camera);
         needsRender = false;
+        if (entryFrame) {
+          entryFrame = false;
+          onEntryFrame?.();
+          entryOrbit?.play();
+        }
       }
       frame = requestAnimationFrame(animate);
     };
@@ -538,9 +557,28 @@ export default function WorldScene({
         if (update.complete && centerLocked && boundsChanged) fit(true);
         if (update.complete && !initialCycleComplete) {
           if (!userNavigated && !centerLocked) {
-            if (initialFocus) engine.current?.player(initialFocus);
-            else fit();
+            if (initialFocus) {
+              engine.current?.player(initialFocus);
+              if (mapEntry && fitted && element.clientHeight) {
+                const target = controls.target.clone();
+                const end = camera.position.clone();
+                const distance = THREE.MathUtils.clamp(
+                  mapCameraDistance(camera, element.clientHeight, mapEntry.scale),
+                  2,
+                  Math.min(camera.far * 0.75, controls.maxDistance),
+                );
+                const start = target.clone().add(overheadOffset(distance, mapEntry.rotation));
+                entryOrbit = animateMapOrbit(start, end, target, (position) => {
+                  camera.position.copy(position);
+                  camera.lookAt(target);
+                  needsRender = true;
+                }, 0.14);
+                entryOrbit?.pause();
+              }
+            } else fit();
           }
+          entryFrame = true;
+          needsRender = true;
           initialCycleComplete = true;
         }
         setStats(ledger.snapshot());
@@ -581,6 +619,7 @@ export default function WorldScene({
     void poll();
     return () => {
       disposed = true;
+      entryOrbit?.kill();
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       resize.disconnect();

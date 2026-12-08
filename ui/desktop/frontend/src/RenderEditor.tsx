@@ -66,6 +66,8 @@ import LookLibrary from "./LookLibrary";
 import EditorLoadingOverlay from "./EditorLoadingOverlay";
 import MapPresentationControls from "./MapPresentationControls";
 import AtlasMap, { type AtlasMapHandle } from "./AtlasMap";
+import type { MapEntry } from "./map-view-transition";
+import { useAtlasTransition } from "./use-atlas-transition";
 import { mapDefaults, mapRenderSettings } from "./map-presentation";
 import {
   captureStudioSky,
@@ -230,6 +232,7 @@ export default function RenderEditor({
   const [placingMarker, setPlacingMarker] = useState<string>();
   const [atlasMode, setAtlasMode] = useState(true);
   const [atlasFocus, setAtlasFocus] = useState<[number, number, number]>();
+  const [atlasEntry, setAtlasEntry] = useState<MapEntry>();
   const atlasCanvas = useRef<AtlasMapHandle>(null);
   const emptyMapTiles = useRef(new Map());
   const [selectedLight, setSelectedLight] = useState<string>();
@@ -329,6 +332,20 @@ export default function RenderEditor({
   const [projectPath, setProjectPath] = useState(loadedProject?.path);
   const [savedSignature, setSavedSignature] = useState<string>();
   const isMapView = !cinematic && mapView.enabled;
+  const atlasTransition = useAtlasTransition(!isMapView, selected);
+  function openAtlas3D(point?: [number, number, number], bounds?: ChunkBounds) {
+    const frame = atlasCanvas.current?.transitionFrame(point);
+    setAtlasEntry(atlasTransition.begin(frame));
+    setAtlasFocus(bounds ? undefined : point);
+    if (bounds) {
+      setRenderBounds(bounds);
+      setViewPose(undefined);
+    }
+    setSettings((s) => ({ ...s, projection: "perspective" }));
+    setMapView((s) => ({ ...s, enabled: false }));
+    setFlying(false);
+    setGeneration((g) => g + 1);
+  }
   const canvasSettings = mapRenderSettings(settings, {
     ...mapView,
     enabled: isMapView && !atlasMode,
@@ -1144,7 +1161,14 @@ export default function RenderEditor({
               variant="outline"
               aria-pressed={!mapView.enabled}
               disabled={saving || busy}
-              onClick={() => setMapView((s) => ({ ...s, enabled: false }))}
+              onClick={() => {
+                if (!isMapView) return;
+                const center = atlasMode && atlasCanvas.current?.transitionFrame()
+                  ? atlasCanvas.current.center()
+                  : undefined;
+                if (center) openAtlas3D(center);
+                else setMapView((s) => ({ ...s, enabled: false }));
+              }}
             ><HeaderActionIcon icon={Box}/>
               <span className="toolbar-action-label">3D view</span></Button>
             <Button title="2D map" aria-label="2D map" className="toolbar-icon-action"
@@ -1323,15 +1347,11 @@ export default function RenderEditor({
                 selection={mapSelection}
                 onSelectionChange={setMapSelection}
                 onSelectionClear={() => setMapSelection(undefined)}
-                onOpenSelection3D={(bounds) => {
-                  setRenderBounds(bounds);
-                  setViewPose(undefined);
-                  setAtlasFocus(undefined);
-                  setSettings((s) => ({ ...s, projection: "perspective" }));
-                  setMapView((s) => ({ ...s, enabled: false }));
-                  setFlying(false);
-                  setGeneration((g) => g + 1);
-                }}
+                onOpenSelection3D={(bounds) => openAtlas3D([
+                  (bounds.minX + bounds.maxX + 1) * 8,
+                  0,
+                  (bounds.minZ + bounds.maxZ + 1) * 8,
+                ], bounds)}
                 onCreateSelectionMap={setRegionToCreate}
                 name={sourceName}
                 tiles={emptyMapTiles.current}
@@ -1367,14 +1387,7 @@ export default function RenderEditor({
                   setPlacingMarker(undefined);
                 }}
                 onReady={() => setAtlasReady(true)}
-                onOpen3D={(point) => {
-                  setAtlasFocus(point);
-                  setSettings((s) => ({ ...s, projection: "perspective" }));
-                  setMapView((s) => ({ ...s, enabled: false }));
-                  setFlying(false);
-
-                  setGeneration((g) => g + 1);
-                }}
+                onOpen3D={(point) => openAtlas3D(point)}
               />
             ) : null}
             {selected ? (
@@ -1430,6 +1443,8 @@ export default function RenderEditor({
                   mapView={atlasMode ? { ...mapView, enabled: false } : mapView}
                   initialView={viewPose}
                   initialMapFocus={atlasFocus}
+                  initialMapEntry={atlasEntry}
+                  onMapEntryFrame={atlasTransition.reveal}
                   onViewChange={setViewPose}
                   onViewDirty={() => {
                     viewRevision.current++;
@@ -1467,8 +1482,12 @@ export default function RenderEditor({
                   onReady={() => {
                     setRenderReady(true);
                     setAtlasFocus(undefined);
+                    setAtlasEntry(undefined);
                   }}
-                  onError={setError}
+                  onError={(error) => {
+                    if (error) atlasTransition.reveal();
+                    setError(error);
+                  }}
                   onProgress={(loaded, total, triangles) =>
                     setProgress({ loaded, total, triangles })
                   }
@@ -1524,6 +1543,7 @@ export default function RenderEditor({
                 </Button>
               )}
             </div>
+            <div ref={atlasTransition.overlay} className="map-transition-layer" aria-hidden="true" />
             {flying && !isMapView && selected && (
               <FlightControls
                 canvas={canvas}

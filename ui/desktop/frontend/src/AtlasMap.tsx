@@ -44,6 +44,7 @@ import {
   normalBounds,
   terrainBounds,
   pointAt,
+  screenAt,
   metadataAt,
   biomeColor,
   normalizeMapStyle,
@@ -57,10 +58,13 @@ import { useMapTiles } from "./use-map-tiles";
 import { markerBlockCenter, type MapPresentation, type MapMarker } from "./map-presentation";
 import { capturePointMarker, readAtlasSettings } from "./map-marker-storage";
 import "./atlas-map.css";
+import type { AtlasFrame } from "./use-atlas-transition";
 
 export type AtlasMapHandle = {
   capture: () => Promise<string>;
   export: () => void;
+  center: () => [number, number, number];
+  transitionFrame: (point?: [number, number, number]) => AtlasFrame | undefined;
 };
 export type AtlasMapProps = {
   emptyDescription?: string;
@@ -429,13 +433,16 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
         actualView,
       );
     }
-    function open3D(point = pointer ?? { x: view.x, z: view.z }) {
+    function terrainPoint(point: { x: number; z: number }): [number, number, number] {
       const h = metadataAt(tiles, point.x, point.z).height;
-      p.onOpen3D?.([
+      return [
         point.x,
         h === undefined || h === -32768 ? Math.max(64, p.player[1]) : h + 2,
         point.z,
-      ]);
+      ];
+    }
+    function open3D(point = pointer ?? { x: view.x, z: view.z }) {
+      p.onOpen3D?.(terrainPoint(point));
     }
     async function exportImage(save = true,filename=p.name??"World map",options:Partial<ExportOptions>={}) {
       const all = terrainBounds(locations);
@@ -574,6 +581,14 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
     useImperativeHandle(ref, () => ({
       capture: () => exportImage(false),
       export: () => setExportOpen(true),
+      center: () => terrainPoint(view),
+      transitionFrame: (point) => {
+        const element = canvas.current;
+        if (!element || !locations.length) return undefined;
+        const { width, height } = element.getBoundingClientRect();
+        const { x, y } = screenAt(point?.[0] ?? view.x, point?.[2] ?? view.z, width, height, actualView);
+        return { canvas: element, x, y, scale: view.scale, rotation: actualView.rotation };
+      },
     }));
     const metadata = pointer
       ? metadataAt(tiles, pointer.x, pointer.z)
