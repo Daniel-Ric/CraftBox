@@ -3,7 +3,7 @@ import HeaderActionIcon from "./HeaderActionIcon";
 import FeedbackFlyout from "./FeedbackFlyout";
 import StudioInput from "@/StudioInput";
 import { useEffect, useRef, useState } from "react";
-import { WandSparkles, LoaderCircle } from "lucide-react";
+import { WandSparkles, LoaderCircle, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -269,7 +269,7 @@ export default function AutoDirectionControls({
           disabled={!ready || busy}
           onClick={() => setOpen(true)}
           aria-label="Advanced auto styling"
-        ><HeaderActionIcon label="Advanced …"/>
+        ><HeaderActionIcon icon={SlidersHorizontal}/>
           <span className="toolbar-action-label">Advanced …</span></Button>
       </div>
       <Dialog
