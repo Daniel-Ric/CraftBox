@@ -79,6 +79,8 @@ func (s *Store) model(rid uint32) blockModel {
 		return s.catalog.stonecutterModel(props)
 	case "pointed_dripstone":
 		return s.catalog.dripstoneModel(props)
+	case "icicle":
+		return s.catalog.icicleModel(props)
 	case "grindstone":
 		return s.catalog.grindstoneModel(props)
 	}

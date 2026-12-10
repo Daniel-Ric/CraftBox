@@ -102,5 +102,5 @@ func (c *Catalog) flowerPotModel(plant string) blockModel {
 }
 
 func isCrystal(name string) bool {
-	return name == "amethyst_cluster" || strings.HasSuffix(name, "_amethyst_bud")
+	return name == "ice_crystal" || name == "amethyst_cluster" || strings.HasSuffix(name, "_amethyst_bud")
 }

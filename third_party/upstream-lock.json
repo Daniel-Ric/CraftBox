@@ -1,37 +1,37 @@
 {
   "schema": 1,
-  "auditedOn": "2026-12-07",
-  "minecraftVersion": "1.26.65",
-  "minecraftProtocol": 2225,
-  "protocolReference": "https://mojang.github.io/bedrock-protocol-docs/changelog/#12665",
+  "auditedOn": "2026-12-10",
+  "minecraftVersion": "1.26.70",
+  "minecraftProtocol": 2259,
+  "protocolReference": "https://github.com/Mojang/bedrock-protocol-docs/releases/tag/v1.26.70",
   "modules": [
     {
       "module": "github.com/sandertv/gophertunnel",
       "path": "gophertunnel",
       "upstream": "https://github.com/Sandertv/gophertunnel",
-      "commit": "9a1b0b460a14a052c8900ba929db14c700f352e0",
+      "commit": "50defa730ee5f2e77ad2bf3973d3bdc9a3ac05ba",
+      "tag": "v1.64.0",
       "localChanges": "CraftBox transport/capture/export hooks; shared HTTP probe/offer client and dial metadata; compatible patch-version announcement"
     },
     {
       "module": "github.com/df-mc/dragonfly",
       "path": "dragonfly",
       "upstream": "https://github.com/df-mc/dragonfly",
-      "commit": "0f9a3a5736267db60bf46e92d408f81be1de9a64",
-      "localChanges": "CraftBox world, block registry, capture and renderer hooks; vertical throw regression test"
+      "commit": "683f214718f9d0ae9270f0851416c20806b279f6",
+      "localChanges": "CraftBox world, block registry, capture and renderer hooks; vertical throw regression test; Bedrock 1.26.70 data and session changes from PR #1497 while retaining CraftBox listeners"
     },
     {
       "module": "github.com/df-mc/go-nethernet",
       "path": "go-nethernet",
       "upstream": "https://github.com/df-mc/go-nethernet",
-      "commit": "4c06b550759d8b488ee209eb09ae87cefd6fe849",
-      "tag": "v1.0.27",
+      "commit": "4181f32a84defb699e1f9edd32237d010bbe90b2",
       "localChanges": "Latency test waits for an ICE sample and accepts measured zero-duration Windows loopback RTT"
     },
     {
       "module": "github.com/df-mc/go-xsapi/v2",
       "path": "go-xsapi",
       "upstream": "https://github.com/df-mc/go-xsapi",
-      "commit": "d43cca94551a6cd45d13ac60144849d708a0d855",
+      "commit": "5518b9ebde546825219a7cb949768d3e7f0e3d82",
       "localChanges": "None"
     },
     {

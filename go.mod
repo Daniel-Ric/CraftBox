@@ -25,10 +25,10 @@ require (
 	github.com/coder/websocket v1.8.16
 	github.com/creachadair/jrpc2 v1.3.6
 	github.com/dblezek/tga v0.0.0-20150626111426-80720cbc1017
-	github.com/df-mc/dragonfly v0.11.7-0.20261107232451-0f9a3a573626
-	github.com/df-mc/go-nethernet v1.0.27
+	github.com/df-mc/dragonfly v0.11.7-0.20261208195945-683f214718f9
+	github.com/df-mc/go-nethernet v1.0.28-0.20261209093926-4181f32a84de
 	github.com/df-mc/go-playfab/v2 v2.0.4-0.20261011110813-e01ef1ec605c
-	github.com/df-mc/go-xsapi/v2 v2.0.4-0.20261025033432-d43cca94551a
+	github.com/df-mc/go-xsapi/v2 v2.0.4-0.20261209093640-5518b9ebde54
 	github.com/df-mc/goleveldb v1.1.9
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/dop251/goja_nodejs v0.0.0-20261204204235-85041cb04762
@@ -42,7 +42,7 @@ require (
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c
 	github.com/rifflock/lfshook v0.0.0-20180920164130-b9218ef580f5
-	github.com/sandertv/gophertunnel v1.63.1-0.20261130155925-9a1b0b460a14
+	github.com/sandertv/gophertunnel v1.64.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833
 	github.com/wailsapp/wails/v2 v2.17.1
