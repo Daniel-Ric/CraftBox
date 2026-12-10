@@ -153,11 +153,14 @@ func (c *Catalog) dripstoneModel(props map[string]any) blockModel {
 		path = choices[index]
 	}
 	tex := c.materialTexture(map[string]any{"texture": path}, 16, 16)
-	m := blockModel{name: "minecraft:pointed_dripstone", mode: "mask"}
-	for _, p := range [][4][3]float32{{{0, 0, 0}, {1, 0, 1}, {1, 1, 1}, {0, 1, 0}}, {{1, 0, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 0}}} {
-		m.quads = append(m.quads, texturedQuad(p, tex))
+	return blockModel{name: "minecraft:pointed_dripstone", mode: "mask", quads: dripstoneQuads(tex)}
+}
+
+func dripstoneQuads(tex tile) []modelQuad {
+	return []modelQuad{
+		texturedQuad([4][3]float32{{0, 0, 0}, {1, 0, 1}, {1, 1, 1}, {0, 1, 0}}, tex),
+		texturedQuad([4][3]float32{{1, 0, 0}, {0, 0, 1}, {0, 1, 1}, {1, 1, 0}}, tex),
 	}
-	return m
 }
 func (c *Catalog) grindstoneModel(props map[string]any) blockModel {
 	m := blockModel{name: "minecraft:grindstone", mode: "opaque"}

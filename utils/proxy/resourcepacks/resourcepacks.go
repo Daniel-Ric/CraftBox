@@ -640,7 +640,7 @@ func (r *ResourcePackHandler) OnResourcePackStack(pk *packet.ResourcePackStack) 
 	}
 
 	r.log.Debug("starting game")
-	r.Server.Expect(packet.IDDimensionData, packet.IDStartGame)
+	r.Server.Expect(packet.IDDimensionData, packet.IDVoxelShapes, packet.IDStartGame)
 	_ = r.Server.WritePacket(&packet.ResourcePackClientResponse{Response: packet.PackResponseCompleted})
 	return nil
 }

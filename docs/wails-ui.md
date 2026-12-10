@@ -28,7 +28,7 @@ assets are bundled in the EXE.
 
 ## Build and test
 
-Use Go 1.26 and Node 22. Windows requires Microsoft Edge WebView2 Runtime;
+Use Go 1.27.4 and Node 22.22.2 or newer in the 22.x series. Windows requires Microsoft Edge WebView2 Runtime;
 Linux requires GTK 3 and WebKitGTK 4.1 development packages. From the repository:
 
 ```powershell

@@ -39,6 +39,9 @@ import {
   TriangleAlert,
   Gamepad2,
   ImageDown,
+  Crosshair,
+  PanelRight,
+  Radio,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -1209,11 +1212,11 @@ export default function AssetStudio({
               disabled={!active}
               aria-pressed={propertiesOpen}
               onClick={() => setPropertiesOpen((v) => !v)}
-            ><HeaderActionIcon label="Properties"/>
+            ><HeaderActionIcon icon={PanelRight}/>
               <span className="toolbar-action-label">Properties</span></Button>
-            <Button title="Start capture" aria-label="Start capture" className="toolbar-icon-action" variant="ghost" onClick={onSource}><HeaderActionIcon label="Capture"/>
+            <Button title="Start capture" aria-label="Start capture" className="toolbar-icon-action" variant="ghost" onClick={onSource}><HeaderActionIcon icon={Radio}/>
               <span className="toolbar-action-label">Start capture</span></Button>
-            {kind === "packs" && <Button title="Aim at an entity or custom block in Minecraft and press F8 to open its captured model here" aria-label="Pick model from Minecraft" className="toolbar-icon-action" variant="ghost" onClick={() => void (api as unknown as {PickMinecraftModel:()=>Promise<unknown>}).PickMinecraftModel().catch(e=>setError(err(e)))}><HeaderActionIcon label="Pick model"/><span className="toolbar-action-label">Pick model · F8</span></Button>}
+            {kind === "packs" && <Button title="Aim at an entity or custom block in Minecraft and press F8 to open its captured model here" aria-label="Pick model from Minecraft" className="toolbar-icon-action" variant="ghost" onClick={() => void (api as unknown as {PickMinecraftModel:()=>Promise<unknown>}).PickMinecraftModel().catch(e=>setError(err(e)))}><HeaderActionIcon icon={Crosshair}/><span className="toolbar-action-label">Pick model · F8</span></Button>}
             <Button title="Import files" aria-label="Import files" className="toolbar-icon-action"
               variant="outline"
               disabled={!!busy}

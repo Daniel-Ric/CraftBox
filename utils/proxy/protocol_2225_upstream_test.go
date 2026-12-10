@@ -9,7 +9,7 @@ import (
 )
 
 // Independent wire fixtures: mandatory spline fields and the retail protocol's
-// Start=0 video action. These catch layouts that can round-trip themselves but
+// duplicated Start=0 video action. These catch layouts that can round-trip themselves but
 // disagree with the actual wire format.
 func TestProtocol2225MandatoryCameraSplineFields(t *testing.T) {
 	wire := []byte{0, 0, 128, 63, 1, 0, 0, 0, 4, 'g', 'a', 't', 'e', 1}
@@ -34,7 +34,10 @@ func TestProtocol2225MandatoryCameraSplineFields(t *testing.T) {
 func TestProtocol2225VideoCaptureStartWire(t *testing.T) {
 	var buf bytes.Buffer
 	(&packet.PlayerVideoCapture{Action: 0, FrameRate: 20, FilePrefix: "cap"}).Marshal(protocol.NewWriter(&buf, 0))
-	want := []byte{0, 20, 0, 0, 0, 3, 'c', 'a', 'p'}
+	want := []byte{
+		0, 20, 0, 0, 0, 3, 'c', 'a', 'p',
+		0, 20, 0, 0, 0, 3, 'c', 'a', 'p',
+	}
 	if !bytes.Equal(buf.Bytes(), want) {
 		t.Fatalf("start packet=%x want=%x", buf.Bytes(), want)
 	}

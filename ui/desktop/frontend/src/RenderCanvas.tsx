@@ -21,6 +21,7 @@ import { renderPanoramaPost } from "./panorama-post";
 import { buildCloudClearance } from "./cloud-clearance";
 import { MapOverlayPass } from "./map-overlay";
 import type { MapPresentation } from "./map-presentation";
+import { animateMapOrbit, mapCameraDistance, overheadOffset, type MapEntry } from "./map-view-transition";
 import type { CinematicViewState, SavedCameraView } from "./studio-document";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -157,6 +158,8 @@ export type RenderCanvasProps = {
   onMapPlace?: (x: number, z: number) => void;
   initialView?: SavedCameraView;
   initialMapFocus?: [number, number, number];
+  initialMapEntry?: MapEntry;
+  onMapEntryFrame?: () => void;
   onViewChange?: (pose: SavedCameraView) => void;
   onViewDirty?: () => void;
   initialCinematic?: CinematicViewState;
@@ -234,6 +237,8 @@ export class RenderEngine {
   private pendingFocusPointer?: [number, number];
   private lastFocusHover = 0;
   controls: OrbitControls;
+  mapOrbit: ReturnType<typeof animateMapOrbit>;
+  mapEntryFrame = false;
   freeCamera: FreeCameraNavigation;
   composer: EffectComposer;
   beauty: RenderPass;
@@ -675,6 +680,7 @@ export class RenderEngine {
       this.scheduleViewChange();
     });
     this.controls.addEventListener("start", () => {
+      this.stopMapOrbit();
       this.interacting = true;
       this.dirty = true;
     });
@@ -813,6 +819,11 @@ export class RenderEngine {
             withCameraJitter(this.camera,size.x,size.y,previewJitter(sample),()=>this.draw());
           }else this.draw();
           this.dirty = false;
+          if (this.mapEntryFrame) {
+            this.mapEntryFrame = false;
+            this.callbacks.current.onMapEntryFrame?.();
+            this.mapOrbit?.play();
+          }
         }
       } catch (error) {
         this.callbacks.current.onError(String(error));
@@ -1752,6 +1763,7 @@ export class RenderEngine {
   }
   fit() {
     if (this.exporting) return;
+    this.stopMapOrbit();
     if (this.bounds.isEmpty()) return;
     const sphere = this.bounds.getBoundingSphere(new THREE.Sphere());
     this.span =
@@ -2057,6 +2069,10 @@ export class RenderEngine {
   }
   view(angle: number, tilt: number) {
     if (this.exporting) return;
+    this.stopMapOrbit();
+    const from = this.camera.position.clone();
+    const leavingTop = !this.loading && !this.initializing &&
+      this.controls.getPolarAngle() < THREE.MathUtils.degToRad(3) && tilt < 85;
     if (
       !this.callbacks.current.cinematic &&
       !this.callbacks.current.flight?.enabled &&
@@ -2089,21 +2105,28 @@ export class RenderEngine {
       10,
       this.camera.position.distanceTo(this.controls.target),
     );
-    this.camera.position
-      .copy(this.controls.target)
-      .add(
-        new THREE.Vector3(
-          Math.sin(a) * Math.cos(t),
-          Math.sin(t),
-          Math.cos(a) * Math.cos(t),
-        ).multiplyScalar(distance),
-      );
-    this.controls.update();
-    [this.controls.minPolarAngle, this.controls.maxPolarAngle] = polarLimits(
-      this.options.pitchLocked,
-      this.controls.getPolarAngle(),
+    const target = this.controls.target.clone();
+    const end = target.clone().add(
+      new THREE.Vector3(
+        Math.sin(a) * Math.cos(t),
+        Math.sin(t),
+        Math.cos(a) * Math.cos(t),
+      ).multiplyScalar(distance),
     );
-    this.dirty = true;
+    const apply = (position: THREE.Vector3, progress: number) => {
+      this.camera.position.copy(position);
+      this.camera.lookAt(target);
+      if (progress === 1) {
+        this.controls.update();
+        [this.controls.minPolarAngle, this.controls.maxPolarAngle] = polarLimits(
+          this.options.pitchLocked,
+          this.controls.getPolarAngle(),
+        );
+      }
+      this.dirty = true;
+    };
+    if (leavingTop) this.mapOrbit = animateMapOrbit(from, end, target, apply);
+    else apply(end, 1);
   }
   commit(chunk: DecodedChunk) {
     this.ledger.update(chunk);
@@ -2288,17 +2311,24 @@ export class RenderEngine {
 	this.loading=true;
     this.loadingViewportReady = false;
     this.loadingCoverage = 0;
+    const mapFocus = this.callbacks.current.initialMapFocus;
+    const selection = this.callbacks.current.selectionBounds;
+    const focus: [number, number] = mapFocus
+      ? [Math.floor(mapFocus[0] / 16), Math.floor(mapFocus[2] / 16)]
+      : selection
+        ? [Math.floor((selection.minX + selection.maxX) / 2), Math.floor((selection.minZ + selection.maxZ) / 2)]
+        : this.callbacks.current.viewportFocus ?? [0, 0];
     let request: ScenePageRequest = {
 	  previewStep:0,
       after: 0,
       target: 0,
       cursor: null,
-      focus: this.callbacks.current.viewportFocus??[0,0],
+      focus,
       limit: 8,
       atlasRevision: this.renderedAtlasRevision,
       scope: 0,
       terrainOnly: true,
-      bounds: this.callbacks.current.selectionBounds,
+      bounds: selection,
     };
     let loaded = 0;
     let pendingPage = api.GetRenderScenePage(this.callbacks.current.worldId, request);
@@ -2462,6 +2492,12 @@ export class RenderEngine {
       this.controls.update();
       this.camera.updateProjectionMatrix();
     }
+    if (this.callbacks.current.initialMapEntry && !this.bounds.isEmpty() &&
+        !this.callbacks.current.mapView?.enabled) {
+      this.startMapOrbit(this.callbacks.current.initialMapEntry, 0.14);
+      this.mapOrbit?.pause();
+      this.mapEntryFrame = true;
+    }
     await this.skyTask;
     if (this.disposed) return;
     this.initializing = false;
@@ -2490,6 +2526,7 @@ export class RenderEngine {
   setMapView() {
     if (this.loading) return;
     const map = this.callbacks.current.mapView;
+    if (map?.enabled && this.mapOrbit?.isActive()) this.mapOrbit.progress(1);
     if (map?.enabled && !this.mapCamera) this.clearOrbitMomentum();
     if (map?.enabled && this.camera instanceof THREE.PerspectiveCamera) {
       if (!this.mapCamera)
@@ -2548,6 +2585,11 @@ export class RenderEngine {
       this.mapCamera &&
       this.camera instanceof THREE.OrthographicCamera
     ) {
+      const topCamera = this.camera;
+      const topFocus = this.controls.target.clone();
+      const height = this.renderer.domElement.getBoundingClientRect().height;
+      const scale = height * topCamera.zoom / (topCamera.top - topCamera.bottom);
+      const rotation = this.appliedMap?.rotation ?? 0;
       this.swapNavigationCamera(this.mapCamera.camera);
       this.controls.target.copy(this.mapCamera.target);
       this.span = this.mapCamera.span;
@@ -2574,7 +2616,39 @@ export class RenderEngine {
       this.camera.updateProjectionMatrix();
       this.resize();
       this.dirty = true;
+      if (scale > 0) this.startMapOrbit({ scale, rotation }, 0, topFocus);
     }
+  }
+  private startMapOrbit(entry: MapEntry, delay: number, startFocus?: THREE.Vector3) {
+    this.stopMapOrbit();
+    const camera = this.camera;
+    const target = this.controls.target.clone();
+    const end = camera.position.clone();
+    const height = this.renderer.domElement.getBoundingClientRect().height;
+    if (!height || !Number.isFinite(entry.scale) || entry.scale <= 0) return;
+    const distance = camera instanceof THREE.PerspectiveCamera
+      ? THREE.MathUtils.clamp(mapCameraDistance(camera, height, entry.scale), 2, camera.far * 0.75)
+      : end.distanceTo(target);
+    const endZoom = camera.zoom;
+    const startZoom = camera instanceof THREE.OrthographicCamera
+      ? THREE.MathUtils.clamp((camera.top - camera.bottom) * entry.scale / height, 0.01, 100)
+      : endZoom;
+    const start = target.clone().add(overheadOffset(distance, entry.rotation));
+    const shift = startFocus?.clone().sub(target) ?? new THREE.Vector3();
+    this.mapOrbit = animateMapOrbit(start, end, target, (position, progress) => {
+      this.controls.target.copy(target).addScaledVector(shift, 1 - progress);
+      camera.position.copy(position).addScaledVector(shift, 1 - progress);
+      camera.lookAt(this.controls.target);
+      if (startZoom !== endZoom) {
+        camera.zoom = THREE.MathUtils.lerp(startZoom, endZoom, progress);
+        camera.updateProjectionMatrix();
+      }
+      this.dirty = true;
+    }, delay);
+  }
+  private stopMapOrbit() {
+    this.mapOrbit?.kill();
+    this.mapOrbit = undefined;
   }
   mapSpan() {
     const size = this.bounds.getSize(new THREE.Vector3()),
@@ -3050,6 +3124,7 @@ export class RenderEngine {
     this.water.dispose();
     this.lightProbes.clear();
     this.disposed = true;
+    this.stopMapOrbit();
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.decoder.dispose();

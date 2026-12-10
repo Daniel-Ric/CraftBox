@@ -10,6 +10,7 @@ import (
 
 	"github.com/Daniel-Ric/CraftBox/utils/proxy/resourcepacks"
 	"github.com/sandertv/gophertunnel/minecraft"
+	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/login"
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 	"github.com/sandertv/gophertunnel/minecraft/resource"
@@ -88,6 +89,13 @@ func (r *ReplayConnector) handleLoginSequence(pk packet.Packet) (bool, bool, err
 		if r.resourcePackHandler != nil {
 			return false, true, r.resourcePackHandler.OnResourcePackStack(pk)
 		}
+	case *packet.VoxelShapes:
+		r.gameData.VoxelShapes = protocol.VoxelShapes{
+			Shapes:           pk.Shapes,
+			NameMap:          pk.NameMap,
+			CustomShapeCount: pk.CustomShapeCount,
+		}
+		return false, true, nil
 	case *packet.StartGame:
 		r.SetGameData(minecraft.GameData{
 			WorldName:                    pk.WorldName,
@@ -117,6 +125,7 @@ func (r *ReplayConnector) handleLoginSequence(pk packet.Packet) (bool, bool, err
 			ChatRestrictionLevel:         pk.ChatRestrictionLevel,
 			DisablePlayerInteractions:    pk.DisablePlayerInteractions,
 			UseBlockNetworkIDHashes:      pk.UseBlockNetworkIDHashes,
+			VoxelShapes:                  r.gameData.VoxelShapes,
 		})
 	case *packet.ItemRegistry:
 		r.gameData.Items = pk.Items

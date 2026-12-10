@@ -1,15 +1,15 @@
 {
-  "version": "1.26.52.3",
-  "sampleCommit": "46ba6ea985fb5a92d79a9419198f10dda14c199d",
+  "version": "1.26.70.3",
+  "sampleCommit": "8f675ac1018d3c170a8cc1027421275c7867ad2b",
   "bds": {
-    "file": "bedrock-server-1.26.52.3.zip",
-    "url": "https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.52.3.zip",
-    "sha256": "2c9b98d07d2504786996f2335980e88bd969b4a77514925e75471a1349995825"
+    "file": "bedrock-server-1.26.70.3.zip",
+    "url": "https://www.minecraft.net/bedrockdedicatedserver/bin-win/bedrock-server-1.26.70.3.zip",
+    "sha256": "f6ab4f35d22a74bfe2cb578fe071d58a99ff37bda49baff455319dfd6a9cc82c"
   },
   "sample": {
-    "file": "bedrock-samples.zip",
-    "url": "https://codeload.github.com/Mojang/bedrock-samples/zip/46ba6ea985fb5a92d79a9419198f10dda14c199d",
-    "sha256": "62859463a2a4c430a70a6f396d89a2a596ae84d4569421f89bd10a3a8f426718"
+    "file": "bedrock-samples-8f675ac1018d3c170a8cc1027421275c7867ad2b.zip",
+    "url": "https://codeload.github.com/Mojang/bedrock-samples/zip/8f675ac1018d3c170a8cc1027421275c7867ad2b",
+    "sha256": "5c4562249171cd20c960489e6a69e207a38f168e8bc5a1e685b12be111deaae1"
   },
   "font": {
     "file": "Mojangles.ttf",

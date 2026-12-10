@@ -16,6 +16,12 @@ This comparison lists what the original [bedrocktool](https://github.com/bedrock
 
 This inventory covers the public modules and their user-facing functions. It groups related controls rather than counting every button or refactor as a separate feature. The dated revisions matter: later upstream releases may include some of these changes.
 
+## Bedrock compatibility update
+
+On **10 December 2026**, CraftBox moved to **Minecraft Bedrock 26.70 (`1.26.70`), protocol `2259`**. Desktop builds bundle vanilla assets from **BDS and Mojang Bedrock Samples `1.26.70.3`**. [Mojang protocol release](https://github.com/Mojang/bedrock-protocol-docs/releases/tag/v1.26.70) · [CraftBox asset manifest](../tools/ci-assets.json)
+
+The update was checked against bedrocktool's HTTP-signaling proposal. CraftBox uses its existing HTTPS and HTTP endpoint probes. The feature tables below refer to the dated source snapshot above. [bedrocktool PR #371](https://github.com/bedrock-tool/bedrocktool/pull/371)
+
 ## Shared foundation
 
 These are upstream capabilities too. They should not be presented as CraftBox inventions.
@@ -316,8 +322,8 @@ These rows distinguish CraftBox fixes from broader capabilities already present 
 | Cache/transfers | **Partial** — cache/transfer handling exists; these individual failure cases were not re-tested upstream. | **Yes** — Additional cache-status bounds, transfer/session ownership and empty-visit handling. |
 | Resource/spawn startup | **Partial** — login/resource/spawn handling exists; the investigated failures were not re-tested upstream. | **Yes** — Pack-completion/spawn ordering and diagnostics for the investigated join failures. |
 | Save completion | **Not verified** — no blanket comparison of every upstream save/output path was performed. | **Yes** — Staged/atomic replacement in supported workflows, with cancellation and failed saves kept distinct from success. |
-| Leaf-material fix in this update | **Not applicable** — no equivalent 3D renderer. | **Yes** — Binary-alpha blend textures become cutouts: visible pixels remain opaque and holes transparent. True intermediate alpha stays blended. Corrects CraftBox's glass-like custom leaves. |
-| Style-clearance fix in this update | **Not applicable** — no equivalent scene-look/cloud renderer. | **Yes** — Keep model cloud opening/clearance and fog protection when changing looks, including fitted fog placement while the opening is active. |
+| Leaf-material fix | **Not applicable** — no equivalent 3D renderer. | **Yes** — Binary-alpha blend textures become cutouts: visible pixels remain opaque and holes transparent. True intermediate alpha stays blended. Corrects CraftBox's glass-like custom leaves. |
+| Style-change clearance fix | **Not applicable** — no equivalent scene-look/cloud renderer. | **Yes** — Keep model cloud opening/clearance and fog protection when changing looks, including fitted fog placement while the opening is active. |
 
 CraftBox: [world packs](world-pack-export.md), [export contract](world-export-contract.md), [empty visits](empty-transfer-worlds.md), [cache investigation](client-cache-status-limit-fix-20261102.md), [spawn ordering](pack-completion-spawn-fix.md), [portable assets](portable-assets-fix-20261102.md), [materials](../internal/scene/block_geometry.go), [styles](../ui/desktop/frontend/src/render-settings.ts).
 
@@ -345,7 +351,6 @@ The following workflows are not implemented in either reviewed project. They are
 - Marketplace needs online catalog access. It does not retain an offline catalog; ordinary browser/network caching is separate.
 - Archive decoding depends on supported formats, available data and schemas.
 - Protected local content may still need the original files and account ownership.
-- Current CraftBox source declares Minecraft **1.26.65**, protocol **2225**. Check the release notes of the actual binary you use.
 
 ## Verification of the renderer fixes
 

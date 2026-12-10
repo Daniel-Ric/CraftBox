@@ -349,7 +349,7 @@ export default function SkinRigEditor(p: {
         >
           <Focus />
           <span className="toolbar-action-label">Focus</span></Button>
-        <Button title="Fit character" aria-label="Fit character" className="toolbar-icon-action" variant="ghost" onClick={() => viewport.current?.reset()}><HeaderActionIcon label="Fit character"/>
+        <Button title="Fit character" aria-label="Fit character" className="toolbar-icon-action" variant="ghost" onClick={() => viewport.current?.reset()}><HeaderActionIcon icon={Focus}/>
           <span className="toolbar-action-label">Fit character</span></Button>
         <select
           aria-label="Rig camera view"

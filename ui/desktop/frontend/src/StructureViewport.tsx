@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { animateMapOrbit, overheadOffset } from "./map-view-transition";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { SceneDecoder } from "./scene-decoder";
 import { createPreviewLoop } from "./preview-loop";
@@ -191,6 +192,9 @@ export default function StructureViewport(p: Props) {
     const materials: THREE.MeshStandardMaterial[] = [];
     const decoder = new SceneDecoder();
     let lastTop = false;
+    let viewOrbit: ReturnType<typeof animateMapOrbit>;
+    const stopViewOrbit = () => viewOrbit?.kill();
+    controls.addEventListener("start", stopViewOrbit);
     const refresh = () => {
       const q = latest.current,
         b = normalized(q.selection);
@@ -221,16 +225,17 @@ export default function StructureViewport(p: Props) {
         );
       }
       if (q.top !== lastTop) {
+        stopViewOrbit();
         const target = controls.target.clone(),
           dist = camera.position.distanceTo(target);
-        camera.position
-          .copy(target)
-          .add(
-            q.top
-              ? new THREE.Vector3(0.001, dist, 0.001)
-              : new THREE.Vector3(dist * 0.65, dist * 0.55, dist * 0.65),
-          );
-        camera.up.set(0, 1, 0);
+        const offset = q.top
+          ? overheadOffset(dist, 0)
+          : new THREE.Vector3(0.65, 0.55, 0.65).normalize().multiplyScalar(dist * 0.85);
+        viewOrbit = animateMapOrbit(camera.position.clone(), target.clone().add(offset), target, (position) => {
+          camera.position.copy(position);
+          camera.lookAt(target);
+          requestDraw();
+        });
         lastTop = q.top;
       }
       overlay.traverse((o) => {
@@ -485,6 +490,8 @@ export default function StructureViewport(p: Props) {
       themeObserver.disconnect();
       decoder.dispose();
       gizmo.dispose();
+      stopViewOrbit();
+      controls.removeEventListener("start", stopViewOrbit);
       controls.dispose();
       overlay.traverse((o) => {
         if (o instanceof THREE.LineSegments) {

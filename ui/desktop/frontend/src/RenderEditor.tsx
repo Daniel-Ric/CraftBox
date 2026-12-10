@@ -25,11 +25,23 @@ import { parseBlockMaterials } from "./render-block-materials";
 import type { StudioTake } from "./studio-document";
 import {
   FolderOpen,
+  FileArchive,
   ImageDown,
   Download,
   LoaderCircle,
   RefreshCw,
   Sun,
+  Box,
+  Clapperboard,
+  CloudFog,
+  Map as MapIcon,
+  Maximize,
+  Paintbrush,
+  Palette,
+  Save,
+  ScanSearch,
+  View,
+  X,
 } from "lucide-react";
 import { RenderIcon, CinematicIcon, WorldIcon } from "./studio-icons";
 import { Button } from "@/components/ui/button";
@@ -54,6 +66,8 @@ import LookLibrary from "./LookLibrary";
 import EditorLoadingOverlay from "./EditorLoadingOverlay";
 import MapPresentationControls from "./MapPresentationControls";
 import AtlasMap, { type AtlasMapHandle } from "./AtlasMap";
+import type { MapEntry } from "./map-view-transition";
+import { useAtlasTransition } from "./use-atlas-transition";
 import { mapDefaults, mapRenderSettings } from "./map-presentation";
 import {
   captureStudioSky,
@@ -218,6 +232,7 @@ export default function RenderEditor({
   const [placingMarker, setPlacingMarker] = useState<string>();
   const [atlasMode, setAtlasMode] = useState(true);
   const [atlasFocus, setAtlasFocus] = useState<[number, number, number]>();
+  const [atlasEntry, setAtlasEntry] = useState<MapEntry>();
   const atlasCanvas = useRef<AtlasMapHandle>(null);
   const emptyMapTiles = useRef(new Map());
   const [selectedLight, setSelectedLight] = useState<string>();
@@ -317,6 +332,20 @@ export default function RenderEditor({
   const [projectPath, setProjectPath] = useState(loadedProject?.path);
   const [savedSignature, setSavedSignature] = useState<string>();
   const isMapView = !cinematic && mapView.enabled;
+  const atlasTransition = useAtlasTransition(!isMapView, selected);
+  function openAtlas3D(point?: [number, number, number], bounds?: ChunkBounds) {
+    const frame = atlasCanvas.current?.transitionFrame(point);
+    setAtlasEntry(atlasTransition.begin(frame));
+    setAtlasFocus(bounds ? undefined : point);
+    if (bounds) {
+      setRenderBounds(bounds);
+      setViewPose(undefined);
+    }
+    setSettings((s) => ({ ...s, projection: "perspective" }));
+    setMapView((s) => ({ ...s, enabled: false }));
+    setFlying(false);
+    setGeneration((g) => g + 1);
+  }
   const canvasSettings = mapRenderSettings(settings, {
     ...mapView,
     enabled: isMapView && !atlasMode,
@@ -1007,7 +1036,7 @@ export default function RenderEditor({
               aria-label="Edit camera and sequence"
               aria-pressed={!showLighting}
               onClick={() => setShowLighting(false)}
-            ><HeaderActionIcon label="Camera &amp; sequence"/>
+            ><HeaderActionIcon icon={Clapperboard}/>
               <span className="toolbar-action-label">Camera &amp; sequence</span></Button>
             <Button title="Lighting" className="toolbar-icon-action"
               disabled={saving}
@@ -1017,7 +1046,7 @@ export default function RenderEditor({
                 setInspectorTab("light");
                 setShowLighting(true);
               }}
-            ><HeaderActionIcon label="Lighting"/>
+            ><HeaderActionIcon icon={Sun}/>
               <span className="toolbar-action-label">Lighting</span></Button>
             <Button title="Atmosphere" className="toolbar-icon-action"
               disabled={saving}
@@ -1027,7 +1056,7 @@ export default function RenderEditor({
                 setInspectorTab("atmosphere");
                 setShowLighting(true);
               }}
-            ><HeaderActionIcon label="Atmosphere"/>
+            ><HeaderActionIcon icon={CloudFog}/>
               <span className="toolbar-action-label">Atmosphere</span></Button>
             <Button title="Color" className="toolbar-icon-action"
               disabled={saving}
@@ -1037,7 +1066,7 @@ export default function RenderEditor({
                 setInspectorTab("color");
                 setShowLighting(true);
               }}
-            ><HeaderActionIcon label="Color"/>
+            ><HeaderActionIcon icon={Palette}/>
               <span className="toolbar-action-label">Color</span></Button>
             <Button title="Scene looks" className="toolbar-icon-action"
               disabled={saving}
@@ -1048,7 +1077,7 @@ export default function RenderEditor({
                 setInspectorTab("looks");
                 setShowLighting(true);
               }}
-            ><HeaderActionIcon label="Scene looks"/>
+            ><HeaderActionIcon icon={Paintbrush}/>
               <span className="toolbar-action-label">Scene looks</span></Button>
           </div>
         )}
@@ -1067,7 +1096,7 @@ export default function RenderEditor({
             variant="outline"
             disabled={busy || saving}
             onClick={onStudioOpen}
-          ><HeaderActionIcon label="Open project"/>
+          ><HeaderActionIcon icon={FolderOpen}/>
             <span className="toolbar-action-label">Open project</span></Button>
         )}
         <Button title="Save project" aria-label="Save project" className="toolbar-icon-action"
@@ -1078,14 +1107,14 @@ export default function RenderEditor({
               notifyFailure(e, "Project could not be saved"),
             )
           }
-        ><HeaderActionIcon label="Save project"/>
+        ><HeaderActionIcon icon={Save}/>
           <span className="toolbar-action-label">Save project</span></Button>
         {!cinematic && (
           <Button title="360° panorama" aria-label="360° panorama" className="toolbar-icon-action"
             variant="outline"
             disabled={!ready || saving || busy || skyLoading || isMapView}
             onClick={() => setPanoramaOpen(true)}
-          ><HeaderActionIcon label="360° panorama"/>
+          ><HeaderActionIcon icon={View}/>
             <span className="toolbar-action-label">360° panorama</span></Button>
         )}
         <Button
@@ -1119,7 +1148,7 @@ export default function RenderEditor({
           disabled={!selected || saving || busy || isMapView}
           aria-pressed={pickingResource}
           onClick={() => setPickingResource((v) => !v)}
-        ><HeaderActionIcon label="Click a block face…"/>
+        ><HeaderActionIcon icon={ScanSearch}/>
           <span className="toolbar-action-label">{pickingResource ? "Click a block face…" : "Inspect texture"}</span>
         </Button>
         {!cinematic && (
@@ -1132,8 +1161,15 @@ export default function RenderEditor({
               variant="outline"
               aria-pressed={!mapView.enabled}
               disabled={saving || busy}
-              onClick={() => setMapView((s) => ({ ...s, enabled: false }))}
-            ><HeaderActionIcon label="3D view"/>
+              onClick={() => {
+                if (!isMapView) return;
+                const center = atlasMode && atlasCanvas.current?.transitionFrame()
+                  ? atlasCanvas.current.center()
+                  : undefined;
+                if (center) openAtlas3D(center);
+                else setMapView((s) => ({ ...s, enabled: false }));
+              }}
+            ><HeaderActionIcon icon={Box}/>
               <span className="toolbar-action-label">3D view</span></Button>
             <Button title="2D map" aria-label="2D map" className="toolbar-icon-action"
               variant="outline"
@@ -1143,7 +1179,7 @@ export default function RenderEditor({
                 if (!isMapView) setAtlasReady(false);
                 setMapView((s) => ({ ...s, enabled: true }));
               }}
-            ><HeaderActionIcon label="2D map"/>
+            ><HeaderActionIcon icon={MapIcon}/>
               <span className="toolbar-action-label">2D map</span></Button>
           </div>
         )}
@@ -1189,7 +1225,7 @@ export default function RenderEditor({
                 setRenderBounds(undefined);
                 setGeneration((g) => g + 1);
               }}
-            ><HeaderActionIcon label="Show full world"/>
+            ><HeaderActionIcon icon={Maximize}/>
               <span className="toolbar-action-label">Show full world</span></Button>
           </div>
         )}
@@ -1222,18 +1258,18 @@ export default function RenderEditor({
           onClick={() => requestImport("archive")}
           disabled={busy || saving}
         >
-          <FolderOpen /> <span className="toolbar-action-label">Open world file</span></Button>
+          <HeaderActionIcon icon={FileArchive}/> <span className="toolbar-action-label">Open world file</span></Button>
         <Button title="World folder" aria-label="World folder" className="toolbar-icon-action"
           variant="ghost"
           onClick={() => requestImport("folder")}
           disabled={busy || saving}
-        ><HeaderActionIcon label="World folder"/>
+        ><HeaderActionIcon icon={FolderOpen}/>
           <span className="toolbar-action-label">World folder</span></Button>
         {busy ? (
           <Button title="Cancel" aria-label="Cancel" className="toolbar-icon-action"
             variant="ghost"
             onClick={() => void api.CancelRenderImportForTab(documentScope.id)}
-          ><HeaderActionIcon label="Cancel"/>
+          ><HeaderActionIcon icon={X}/>
             <span className="toolbar-action-label">Cancel</span></Button>
         ) : (
           <Button
@@ -1311,15 +1347,11 @@ export default function RenderEditor({
                 selection={mapSelection}
                 onSelectionChange={setMapSelection}
                 onSelectionClear={() => setMapSelection(undefined)}
-                onOpenSelection3D={(bounds) => {
-                  setRenderBounds(bounds);
-                  setViewPose(undefined);
-                  setAtlasFocus(undefined);
-                  setSettings((s) => ({ ...s, projection: "perspective" }));
-                  setMapView((s) => ({ ...s, enabled: false }));
-                  setFlying(false);
-                  setGeneration((g) => g + 1);
-                }}
+                onOpenSelection3D={(bounds) => openAtlas3D([
+                  (bounds.minX + bounds.maxX + 1) * 8,
+                  0,
+                  (bounds.minZ + bounds.maxZ + 1) * 8,
+                ], bounds)}
                 onCreateSelectionMap={setRegionToCreate}
                 name={sourceName}
                 tiles={emptyMapTiles.current}
@@ -1355,14 +1387,7 @@ export default function RenderEditor({
                   setPlacingMarker(undefined);
                 }}
                 onReady={() => setAtlasReady(true)}
-                onOpen3D={(point) => {
-                  setAtlasFocus(point);
-                  setSettings((s) => ({ ...s, projection: "perspective" }));
-                  setMapView((s) => ({ ...s, enabled: false }));
-                  setFlying(false);
-
-                  setGeneration((g) => g + 1);
-                }}
+                onOpen3D={(point) => openAtlas3D(point)}
               />
             ) : null}
             {selected ? (
@@ -1418,6 +1443,8 @@ export default function RenderEditor({
                   mapView={atlasMode ? { ...mapView, enabled: false } : mapView}
                   initialView={viewPose}
                   initialMapFocus={atlasFocus}
+                  initialMapEntry={atlasEntry}
+                  onMapEntryFrame={atlasTransition.reveal}
                   onViewChange={setViewPose}
                   onViewDirty={() => {
                     viewRevision.current++;
@@ -1455,8 +1482,12 @@ export default function RenderEditor({
                   onReady={() => {
                     setRenderReady(true);
                     setAtlasFocus(undefined);
+                    setAtlasEntry(undefined);
                   }}
-                  onError={setError}
+                  onError={(error) => {
+                    if (error) atlasTransition.reveal();
+                    setError(error);
+                  }}
                   onProgress={(loaded, total, triangles) =>
                     setProgress({ loaded, total, triangles })
                   }
@@ -1512,6 +1543,7 @@ export default function RenderEditor({
                 </Button>
               )}
             </div>
+            <div ref={atlasTransition.overlay} className="map-transition-layer" aria-hidden="true" />
             {flying && !isMapView && selected && (
               <FlightControls
                 canvas={canvas}

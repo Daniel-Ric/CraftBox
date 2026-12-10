@@ -113,7 +113,7 @@ jobs:
             webrtc/go.sum
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '>=22.22.2 <23'
           cache: npm
           cache-dependency-path: ui/desktop/frontend/package-lock.json
       - uses: actions/setup-python@v6
