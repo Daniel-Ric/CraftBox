@@ -14,7 +14,7 @@ Download: [CraftBox releases](https://github.com/Daniel-Ric/CraftBox/releases) Â
 
 Download CraftBox from the [Releases page](https://github.com/Daniel-Ric/CraftBox/releases). The build workflow produces Windows, Linux and macOS desktop and command-line versions. Check the release notes for the Minecraft version supported by your build.
 
-On Windows, launch the desktop executable. The desktop uses Microsoft Edge WebView2 Runtime. Keep CraftBox in a writable application folder so it can store its local data and restore bundled rendering assets. The interface is in English.
+On Windows, launch the desktop executable. The desktop uses Microsoft Edge WebView2 Runtime. Keep CraftBox in a writable application folder so it can store its local data and restore bundled rendering assets.
 
 On macOS, choose `arm64` for Apple Silicon or `amd64` for Intel. Extract the desktop `.app.zip` to get `CraftBox.app`. Preview and Stable builds use an ad-hoc signature and are distributed without Apple notarization. For a desktop update, download the new app from the release page. For the standalone CLI, mark the downloaded file executable with `chmod +x`. CraftBox can connect to Bedrock devices on the network while running on macOS.
 
@@ -229,7 +229,7 @@ JavaScript capture hooks can inspect packets and influence entity, block and chu
 
 ## Compatibility
 
-This branch uses **NetherNet** for Minecraft connections. Both ends of the proxy must support the transport; the former RakNet transport is not available in this branch. The current source declares Minecraft **1.26.65**, protocol **2225**. Release notes describe the intended compatibility of each published binary.
+The current source targets **Minecraft Bedrock 26.70 (`1.26.70`), protocol `2259`**. Both ends of the proxy use NetherNet. Desktop builds bundle the vanilla rendering assets from Bedrock Dedicated Server and Mojang's sample packs for **`1.26.70.3`**. Check the release notes for your downloaded build. Replaying a `.pcap2` recording requires a CraftBox build that supports the recording's protocol.
 
 Capture records the data actually sent to the client. Explore the areas you need: terrain that was never received and private server-side logic cannot be reconstructed. Custom blocks, entities and resource-pack appearances depend on the supplied assets and supported definitions. Some protected content may still require its original pack files or account entitlement.
 
@@ -245,7 +245,7 @@ The [connection notes](docs/nethernet-migration.md) and [world export guide](doc
 
 bedrocktool provides the proxy, world capture, pack and skin downloads, account sign-in, live map and command-line tools. CraftBox builds on that with the Render and Cinematic editors, Structure Studio, asset/model previews, editable Blockbench export, Packet Inspector, Archive, Marketplace and saved studio projects.
 
-The [full comparison](docs/bedrocktool-comparison.md) lists both projects side by side, including shared functions, additions and current limits. Its source review is dated **14 November 2026**, against upstream commit `64c3e76` and CraftBox `2827663`, which includes the renderer fixes in this update. Check the release notes for what is included in a particular download.
+The comparison records the source revisions used for the **14 November 2026** feature review and the Minecraft compatibility update from **10 December 2026**. [Full bedrocktool comparison](docs/bedrocktool-comparison.md)
 
 ## Developing CraftBox
 
