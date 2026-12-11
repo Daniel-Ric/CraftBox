@@ -21,6 +21,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import AccountIdentity from "./AccountIdentity";
+import { text, useLocale } from "./i18n";
 import type { AccountIdentityState } from "./use-account-profile";
 import { api } from "./bridge";
 import { profileNameError } from "./input-rules";
@@ -50,6 +51,7 @@ export default function AccountDialog({
   authNotice?: string;
   action: (operation: () => Promise<unknown>) => Promise<unknown>;
 }) {
+  useLocale();
   const [profiles, setProfiles] = useState<string[]>([]);
   const [profileStatus, setProfileStatus] = useState<
     "loading" | "ready" | "error"
@@ -261,7 +263,7 @@ export default function AccountDialog({
                           variant="ghost"
                           size="sm"
                           disabled={locked}
-                          aria-label={`Switch to ${value || "Default account"}`}
+                          aria-label={`Switch to ${value || text("Default account")}`}
                           onClick={() => void switchProfile(value)}
                         >
                           Switch
