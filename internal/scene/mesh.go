@@ -67,6 +67,8 @@ func (s *Store) model(rid uint32) blockModel {
 	m := blockModel{name: name, mode: "opaque", boxes: []box{unit}, full: true, plantFace: 2}
 	n := strings.TrimPrefix(name, "minecraft:")
 	switch n {
+	case "dispenser", "dropper":
+		return s.catalog.dispenserModel(m, n, props)
 	case "bamboo":
 		return s.catalog.bambooModel(props)
 	case "glow_lichen":

@@ -2,6 +2,21 @@ package scene
 
 import "strings"
 
+func (c *Catalog) dispenserModel(m blockModel, name string, props map[string]any) blockModel {
+	side := c.texture(name+"_side", 0)
+	top := c.texture(name+"_top", 0)
+	textures := [6]tile{side, side, top, top, side, side}
+	switch facing := number(props["facing_direction"]); facing {
+	case 0, 1:
+		textures[3-facing] = c.texture(name+"_front_vertical", 0)
+	case 2, 3, 4, 5:
+		front := [...]int{5, 4, 1, 0}
+		textures[front[facing-2]] = c.texture(name+"_front_horizontal", 0)
+	}
+	texturedCubeSurface(&m, textures, func(p [3]float32, _ bool) [3]float32 { return p })
+	return m
+}
+
 func (c *Catalog) orientDirectionalCube(m *blockModel, props map[string]any) {
 	if len(m.quads) != 0 || m.cross || m.connect != "" || len(m.boxes) != 1 || m.boxes[0] != unit {
 		return
