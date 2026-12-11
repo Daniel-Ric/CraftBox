@@ -153,6 +153,17 @@
   border-radius: 50%;
   object-fit: cover;
 }
+.chrome-account-loader {
+  flex: none;
+}
+:root[data-motion="reduced"] .chrome-account-loader {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chrome-account-loader {
+    animation: none;
+  }
+}
 .chrome-account:hover {
   color: var(--foreground);
 }

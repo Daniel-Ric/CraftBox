@@ -2014,6 +2014,10 @@ export default function App() {
           account={state.loggedIn ? state.account || localization.text("Microsoft account") : ""}
           accountGamertag={accountIdentity.profile?.gamertag}
           accountAvatarURL={accountIdentity.profile?.avatarURL}
+          accountLoading={
+            (!bootstrap && !initError) ||
+            (accountIdentity.loading && !accountIdentity.profile?.gamertag)
+          }
           running={state.running}
           status={
             state.running

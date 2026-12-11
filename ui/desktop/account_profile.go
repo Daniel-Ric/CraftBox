@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -87,7 +88,7 @@ func enrichAccountProfile(profile *AccountProfile, user social.User) {
 }
 
 func (a *App) GetAccountSignInProfiles() ([]string, error) {
-	entries, err := os.ReadDir(utils.PathData(""))
+	entries, err := os.ReadDir(filepath.Dir(utils.PathData("token.json")))
 	if err != nil {
 		return nil, errors.New("Saved sign-ins unavailable")
 	}
