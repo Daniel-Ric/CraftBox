@@ -59,6 +59,7 @@ import { markerBlockCenter, type MapPresentation, type MapMarker } from "./map-p
 import { capturePointMarker, readAtlasSettings } from "./map-marker-storage";
 import "./atlas-map.css";
 import type { AtlasFrame } from "./use-atlas-transition";
+import type { MapViewport } from "./map-view-transition";
 
 export type AtlasMapHandle = {
   capture: () => Promise<string>;
@@ -85,6 +86,8 @@ export type AtlasMapProps = {
   onOpenSelection3D?:(bounds:ChunkBounds)=>void;
   onCreateSelectionMap?:(bounds:ChunkBounds)=>void;
   onReady?: () => void;
+  initialViewport?: MapViewport;
+  onTerrainFrame?: () => void;
   presentation?: MapPresentation;
   onPresentationChange?: (s: MapPresentation) => void;
   placingMarker?: boolean;
@@ -107,15 +110,16 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
     const tileElevations = useRef(new WeakMap<Tile, [number, number]>());
     const storageKey = p.worldId ?? "current",
       saved = useMemo(() => readAtlasSettings(storageKey), [storageKey]);
-    const [style, setStyle] = useState<MapStyle>(() =>
-        normalizeMapStyle(p.presentation?.atlas ?? saved.style),
-      ),
+    const [style, setStyle] = useState<MapStyle>(() => {
+        const style = normalizeMapStyle(p.presentation?.atlas ?? saved.style);
+        return { ...style, rotation: p.initialViewport?.rotation ?? style.rotation };
+      }),
       [y, setY] = useState<number | undefined>(
         normalizeSlice(
           p.presentation?.atlas ? p.presentation.atlas.y : saved.y,
         ),
       ),
-      [view, setView] = useState<MapView>({ x: 0, z: 0, scale: 2 }),
+      [view, setView] = useState<MapView>(() => p.initialViewport ?? { x: 0, z: 0, scale: 2 }),
       [size, setSize] = useState({ width: 700, height: 420 }),
       [revision, setRevision] = useState(0),
       [follow, setFollow] = useState(false),
@@ -298,7 +302,8 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
       )
         p.onPresentationChange({ ...p.presentation, atlas: { ...style, y } });
     }, [style, y]);
-    const lastZoom = useRef(1);
+    const lastZoom = useRef(p.initialViewport ? p.presentation?.zoom ?? 1 : 1);
+    const terrainFrame = useRef(false);
     useEffect(() => {
       const zoom = p.presentation?.zoom ?? 1;
       if (zoom !== lastZoom.current) {
@@ -347,14 +352,13 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
     useEffect(() => {
       if (!fitted.current && tiles.size) {
         fitted.current = true;
-        const fittedView = fitTiles(locations, size.width, size.height);
-        setView({
-          ...fittedView,
-          scale: Math.max(
-            0.001,
-            Math.min(64, fittedView.scale * (p.presentation?.zoom ?? 1)),
-          ),
-        });
+        if (!p.initialViewport) {
+          const fittedView = fitTiles(locations, size.width, size.height);
+          setView({
+            ...fittedView,
+            scale: Math.max(0.001, Math.min(64, fittedView.scale * (p.presentation?.zoom ?? 1))),
+          });
+        }
         p.onReady?.();
       }
     }, [tiles, locations, size.width, size.height]);
@@ -380,6 +384,13 @@ const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const pending = paintMap(ctx, cache.current, current.current);
+        const drawn = current.current;
+        if (!terrainFrame.current && p.onTerrainFrame && !pending &&
+            [...cache.current.visibleGroups(drawn.tiles, drawn.view, drawn.width, drawn.height, 8).values()]
+              .some((group) => group.some((tile) => cache.current.images.get(`${tile.x},${tile.z}`)?.image.naturalWidth))) {
+          terrainFrame.current = true;
+          p.onTerrainFrame();
+        }
         if (pending) frame = requestAnimationFrame(draw);
         else if (recent.current.size && current.current.style.recent)
           animationTimer = setTimeout(() => {

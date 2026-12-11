@@ -567,6 +567,9 @@ svg {
 .map-transition-layer canvas {
   display: block;
 }
+.map-transition-layer[data-map-transition] {
+  background: var(--scene-sky, var(--background));
+}
 .map-editor-layout.editing {
   grid-template-columns: minmax(0, 1fr) 300px;
 }
