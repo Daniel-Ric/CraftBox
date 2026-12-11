@@ -3,7 +3,7 @@ import FeedbackFlyout from "./FeedbackFlyout";
 import {ModelExportDialog} from "./ExportStudio";
 import { localization, text, useLocale } from "./i18n";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
@@ -25,7 +25,7 @@ import { SceneDecoder } from "./scene-decoder";
 import { FrameQueue } from "./scene-queue";
 import type { DecodedChunk } from "./scene-wire";
 import { modelFrame } from "./scene-camera";
-import { animateMapOrbit, mapCameraDistance, overheadOffset, type MapEntry } from "./map-view-transition";
+import { animateMapOrbit, mapCameraDistance, mapExitView, MAP_ENTRY_PAUSE, overheadOffset, reduceMapMotion, type MapEntry, type MapExitFrame } from "./map-view-transition";
 import {PreviewPerformance} from "./preview-performance";
 import { billboardAttributes } from "./scene-billboard";
 import { foliageAttributes, installFoliageLighting } from "./foliage-lighting";
@@ -35,7 +35,11 @@ import {
   installBlockLight,
 } from "./render-lighting";
 
-type Engine = {
+export type WorldSceneHandle = {
+  exitToMap: (rotation: number, done: MapExitFrame) => boolean;
+};
+
+type Engine = WorldSceneHandle & {
   retry: () => void;
   fit: () => void;
   player: (position: [number, number, number]) => void;
@@ -54,6 +58,7 @@ export default function WorldScene({
   capturePoints,
   mapEntry,
   onEntryFrame,
+  ref,
 }: {
   worldId: string;
   name: string;
@@ -65,6 +70,7 @@ export default function WorldScene({
   capturePoints?: CapturePoint[];
   mapEntry?: MapEntry;
   onEntryFrame?: () => void;
+  ref?: Ref<WorldSceneHandle>;
 }) {
   const count = new Intl.NumberFormat(useLocale());
   const host = useRef<HTMLDivElement>(null),
@@ -80,6 +86,9 @@ export default function WorldScene({
     [source, setSource] = useState("");
   const [loading, setLoading] = useState(true),
     [exporting, setExporting] = useState(false);
+  useImperativeHandle(ref, () => ({
+    exitToMap: (rotation, done) => engine.current?.exitToMap(rotation, done) ?? false,
+  }), []);
 
   useEffect(() => {
     const element = host.current;
@@ -232,6 +241,8 @@ export default function WorldScene({
     let boundsChanged = false;
     let entryOrbit: ReturnType<typeof animateMapOrbit>;
     let entryFrame = false;
+    let mapExit: (() => void) | undefined;
+    let exiting = false;
     const navigationStarted = () => {
       entryOrbit?.kill();
       entryOrbit = undefined;
@@ -272,6 +283,27 @@ export default function WorldScene({
     };
     engine.current = {
       retry: () => {},
+      exitToMap: (rotation, done) => {
+        if (exiting) return true;
+        const target = controls.target.clone();
+        const destination = mapExitView(camera, target, element.clientHeight, rotation, origin);
+        if (!fitted || !destination) return false;
+        if (reduceMapMotion()) {
+          done(renderer.domElement, destination.view);
+          return true;
+        }
+        navigationStarted();
+        exiting = true;
+        controls.enabled = false;
+        keys.clear();
+        entryOrbit = animateMapOrbit(camera.position, destination.overhead, target, (position, progress) => {
+          camera.position.copy(position);
+          camera.lookAt(target);
+          needsRender = true;
+          if (progress === 1) mapExit = () => done(renderer.domElement, destination.view);
+        });
+        return true;
+      },
       fit: () => {
         navigationStarted();
         fit();
@@ -441,7 +473,7 @@ export default function WorldScene({
       if(renderer.domElement.closest("[hidden]")){lastTime=now;frame=requestAnimationFrame(animate);return;}
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
-      if (keys.size && !centerLocked) {
+      if (keys.size && !centerLocked && !exiting) {
         camera.getWorldDirection(forward);
         right.crossVectors(forward, camera.up).normalize();
         velocity.set(0, 0, 0);
@@ -461,7 +493,7 @@ export default function WorldScene({
         controls.target.add(velocity);
       }
       if (!document.hidden && uploads.flush() > 0) needsRender = true;
-      const changed = controls.update();
+      const changed = !exiting && controls.update();
 
       if (centerLocked && lockedCenter) {
         lockDrift.copy(lockedCenter).sub(controls.target);
@@ -477,6 +509,11 @@ export default function WorldScene({
         markerLayer?.updateScale(camera, element.clientHeight);
         renderer.render(scene, camera);
         needsRender = false;
+        if (mapExit) {
+          const finish = mapExit;
+          mapExit = undefined;
+          finish();
+        }
         if (entryFrame) {
           entryFrame = false;
           onEntryFrame?.();
@@ -572,7 +609,7 @@ export default function WorldScene({
                   camera.position.copy(position);
                   camera.lookAt(target);
                   needsRender = true;
-                }, 0.14);
+                }, MAP_ENTRY_PAUSE);
                 entryOrbit?.pause();
               }
             } else fit();
@@ -745,8 +782,9 @@ export default function WorldScene({
         </span>
         {(stats.missing > 0 || stats.approximate > 0) && (
           <span className="scene-quality">
-            {count.format(stats.missing)} Untextured blocks ·{" "}
-            {count.format(stats.approximate)} simplified shapes
+            {stats.missing > 0 && <span>{count.format(stats.missing)} Untextured blocks</span>}
+            {stats.missing > 0 && stats.approximate > 0 && " · "}
+            {stats.approximate > 0 && <span>{count.format(stats.approximate)} simplified shapes</span>}
           </span>
         )}
         <span className="scene-source" translate="no">{source}</span>

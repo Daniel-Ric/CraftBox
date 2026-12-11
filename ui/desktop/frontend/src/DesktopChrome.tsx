@@ -22,6 +22,7 @@ import {
   Store,
   Blocks,
   Archive,
+  LoaderCircle,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -85,6 +86,7 @@ type Props = {
   account: string;
   accountGamertag?: string;
   accountAvatarURL?: string;
+  accountLoading: boolean;
   running: boolean;
   status: string;
   logsOpen: boolean;
@@ -650,14 +652,19 @@ export default function DesktopChrome(p: Props) {
           <button
             className="chrome-account"
             data-signed-in={p.account ? true : undefined}
+            aria-busy={p.accountLoading}
             onClick={p.onAccount}
             aria-label={
-              p.account
+              p.accountLoading
+                ? "Loading account…"
+                : p.account
                 ? `Manage account: ${accountName}`
                 : "Not signed in – Sign in with Microsoft"
             }
           >
-            {p.account && p.accountAvatarURL && p.accountAvatarURL !== failedAvatar ? (
+            {p.accountLoading ? (
+              <LoaderCircle className="chrome-account-loader spin" size={14} aria-hidden="true" />
+            ) : p.account && p.accountAvatarURL && p.accountAvatarURL !== failedAvatar ? (
               <img
                 className="chrome-account-avatar"
                 src={p.accountAvatarURL}
@@ -668,8 +675,8 @@ export default function DesktopChrome(p: Props) {
             ) : (
               <AccountIcon size={14} />
             )}
-            <span translate={p.account ? "no" : undefined}>
-              {accountName || "Sign in"}
+            <span translate={p.account && !p.accountLoading ? "no" : undefined}>
+              {p.accountLoading ? "Loading account…" : accountName || "Sign in"}
             </span>
           </button>
         </div>

@@ -66,7 +66,7 @@ import LookLibrary from "./LookLibrary";
 import EditorLoadingOverlay from "./EditorLoadingOverlay";
 import MapPresentationControls from "./MapPresentationControls";
 import AtlasMap, { type AtlasMapHandle } from "./AtlasMap";
-import type { MapEntry } from "./map-view-transition";
+import type { MapEntry, MapViewport } from "./map-view-transition";
 import { useAtlasTransition } from "./use-atlas-transition";
 import { mapDefaults, mapRenderSettings } from "./map-presentation";
 import {
@@ -234,6 +234,7 @@ export default function RenderEditor({
   const [atlasFocus, setAtlasFocus] = useState<[number, number, number]>();
   const [atlasEntry, setAtlasEntry] = useState<MapEntry>();
   const atlasCanvas = useRef<AtlasMapHandle>(null);
+  const atlasViewport = useRef<{ worldId: string; view: MapViewport }>(undefined);
   const emptyMapTiles = useRef(new Map());
   const [selectedLight, setSelectedLight] = useState<string>();
   const [placingLight, setPlacingLight] = useState(false);
@@ -332,7 +333,7 @@ export default function RenderEditor({
   const [projectPath, setProjectPath] = useState(loadedProject?.path);
   const [savedSignature, setSavedSignature] = useState<string>();
   const isMapView = !cinematic && mapView.enabled;
-  const atlasTransition = useAtlasTransition(!isMapView, selected);
+  const atlasTransition = useAtlasTransition(selected);
   function openAtlas3D(point?: [number, number, number], bounds?: ChunkBounds) {
     const frame = atlasCanvas.current?.transitionFrame(point);
     setAtlasEntry(atlasTransition.begin(frame));
@@ -345,6 +346,19 @@ export default function RenderEditor({
     setMapView((s) => ({ ...s, enabled: false }));
     setFlying(false);
     setGeneration((g) => g + 1);
+  }
+  function openAtlas2D() {
+    if (isMapView) return;
+    setAtlasReady(false);
+    if (canvas.current?.exitToMap?.(mapView.rotation, (surface, view) => {
+      if (atlasMode) {
+        atlasTransition.hold(surface);
+        atlasViewport.current = { worldId: selected, view };
+      }
+      setMapView((s) => ({ ...s, enabled: true }));
+    }, !atlasMode)) return;
+    atlasTransition.clear();
+    setMapView((s) => ({ ...s, enabled: true }));
   }
   const canvasSettings = mapRenderSettings(settings, {
     ...mapView,
@@ -1175,10 +1189,7 @@ export default function RenderEditor({
               variant="outline"
               aria-pressed={mapView.enabled}
               disabled={saving || busy}
-              onClick={() => {
-                if (!isMapView) setAtlasReady(false);
-                setMapView((s) => ({ ...s, enabled: true }));
-              }}
+              onClick={openAtlas2D}
             ><HeaderActionIcon icon={MapIcon}/>
               <span className="toolbar-action-label">2D map</span></Button>
           </div>
@@ -1343,6 +1354,8 @@ export default function RenderEditor({
 				 capturePoints={worlds.find(world=>world.id===selected)?.capturePoints??(imported?.id===selected?imported.capturePoints:undefined)}
                 key={`atlas:${selected}:${generation}`}
                 ref={atlasCanvas}
+                initialViewport={atlasViewport.current?.worldId === selected ? atlasViewport.current.view : undefined}
+                onTerrainFrame={atlasTransition.reveal}
                 worldId={selected}
                 selection={mapSelection}
                 onSelectionChange={setMapSelection}

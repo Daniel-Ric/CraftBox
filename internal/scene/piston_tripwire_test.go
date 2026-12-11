@@ -30,6 +30,41 @@ func mechanicalCatalog(t *testing.T) *Catalog {
 	}
 	return c
 }
+func TestTripwireHookUsesVanillaSourceTexture(t *testing.T) {
+	catalog := mechanicalCatalog(t)
+	want := catalog.texture("trip_wire_source", 2)
+	if want.missing {
+		t.Fatal("vanilla tripwire source texture was not loaded")
+	}
+	for _, quad := range mechanicalModel(catalog, "minecraft:tripwire_hook", nil).quads {
+		if quad.texture != want {
+			t.Fatal("tripwire hook did not use the vanilla source texture")
+		}
+	}
+}
+func TestDispenserAndDropperUseTheirOrientedVanillaFronts(t *testing.T) {
+	catalog := mechanicalCatalog(t)
+	for _, name := range []string{"dispenser", "dropper"} {
+		for facing, face := range []int{3, 2, 5, 4, 1, 0} {
+			model := mechanicalModel(catalog, "minecraft:"+name, map[string]any{"facing_direction": int32(facing)})
+			if len(model.quads) != 6 {
+				t.Fatalf("%s facing %d: got %d faces", name, facing, len(model.quads))
+			}
+			front := "_front_horizontal"
+			if facing < 2 {
+				front = "_front_vertical"
+			}
+			if model.quads[face].texture != catalog.texture(name+front, 0) {
+				t.Fatalf("%s facing %d: wrong front texture", name, facing)
+			}
+			for _, quad := range model.quads {
+				if quad.texture.missing {
+					t.Fatalf("%s facing %d: missing texture", name, facing)
+				}
+			}
+		}
+	}
+}
 func TestPistonFacesFollowAllSixDirections(t *testing.T) {
 	c := mechanicalCatalog(t)
 	for _, name := range []string{"minecraft:piston", "minecraft:sticky_piston"} {

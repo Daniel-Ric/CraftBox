@@ -90,7 +90,8 @@ import type {
 } from "./bridge";
 import WorldMap from "./WorldMap";
 import type { AtlasMapHandle } from "./AtlasMap";
-import type { MapEntry } from "./map-view-transition";
+import type { MapEntry, MapViewport } from "./map-view-transition";
+import type { WorldSceneHandle } from "./WorldScene";
 import { useAtlasTransition } from "./use-atlas-transition";
 import WorldComposer from "./WorldComposer";
 import {
@@ -209,6 +210,14 @@ const connectionNames = [
 ];
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+function notifyFlarialLaunchFailure(error: unknown) {
+  notify({
+    id: "flarial-launch",
+    tone: "warning",
+    title: "Could not start Flarial",
+    description: errorText(error),
+  });
 }
 const CommandExplorerDialog = lazy(() => import("./CommandExplorerDialog"));
 const emptyState: State = {
@@ -330,6 +339,9 @@ export default function App() {
     entry?: MapEntry;
   }>();
   const liveAtlas = useRef<AtlasMapHandle>(null);
+  const liveScene = useRef<WorldSceneHandle>(null);
+  const liveAtlasViewport = useRef<{ worldId: string; view: MapViewport }>(undefined);
+  const liveAtlasRotation = useRef<{ worldId: string; value: number }>(undefined);
   const worldSessionActive = useRef(false),
     minecraftOpened = useRef<number | undefined>(undefined);
   const [bootstrap, setBootstrap] = useState<Bootstrap>(),
@@ -903,8 +915,6 @@ export default function App() {
   const [flarialChannel, setFlarialChannel] = useState("");
   const [flarialLaunchID, setFlarialLaunchID] = useState<number>();
   const flarialLaunching = flarialLaunchID !== undefined && flarialLaunchID === state.captureID;
-  const [flarialStatus, setFlarialStatus] = useState<{ channel: string; blocker: string }>();
-  const [flarialNotice, setFlarialNotice] = useState("");
   const requestedFlarial = useRef("");
   const capturePage = ["worlds", "packs", "skins", "packets"].includes(page);
   useEffect(() => {
@@ -922,33 +932,6 @@ export default function App() {
     window.addEventListener("focus", refresh);
     return () => { revision++; window.removeEventListener("focus", refresh); };
   }, [!!bootstrap, bootstrap?.mapWindow, capturePage, page, state.running]);
-  useEffect(() => {
-    if (!bootstrap || bootstrap.mapWindow || !capturePage || !flarialChannel) return;
-    let disposed = false;
-    let checking = false;
-    const update = (blocker: string) => {
-      if (!disposed) setFlarialStatus((current) => current?.channel === flarialChannel && current.blocker === blocker ? current : { channel: flarialChannel, blocker });
-    };
-    const refresh = async () => {
-      if (checking) return;
-      checking = true;
-      try {
-        update(await api.FlarialStartBlocker(flarialChannel));
-      } catch (error) {
-        update(errorText(error));
-      } finally {
-        checking = false;
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(refresh, 1500);
-    window.addEventListener("focus", refresh);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [!!bootstrap, bootstrap?.mapWindow, capturePage, flarialChannel]);
   const captureLaunchSettings = useRef<{
     captureID?: number;
     openMinecraft: boolean;
@@ -963,11 +946,10 @@ export default function App() {
   const { join: joinMinecraft } = minecraftJoin;
   const openCaptureFlarial = useCallback(async (captureID: number, channel: string) => {
     setFlarialLaunchID(captureID);
-    setFlarialNotice("");
     try {
       await joinMinecraft(() => api.OpenFlarial(captureID, channel));
     } catch (error) {
-      setFlarialNotice(errorText(error));
+      notifyFlarialLaunchFailure(error);
     } finally {
       setFlarialLaunchID((current) => current === captureID ? undefined : current);
     }
@@ -1084,16 +1066,28 @@ export default function App() {
       ? (state.activeWorldId ?? "")
       : (state.worlds.at(-1)?.id ?? "");
   const selectedWorld = state.worlds.find((world) => world.id === viewWorldID);
-  const liveTransition = useAtlasTransition(mapMode === "3d", `${viewWorldID}:${mapGeneration}`);
+  const liveTransition = useAtlasTransition(`${viewWorldID}:${mapGeneration}`);
   function openLive3D(point = liveAtlas.current?.center()) {
     if (mapMode === "3d") return;
     const frame = liveAtlas.current?.transitionFrame(point);
     const entry = liveTransition.begin(frame);
+    if (frame) liveAtlasRotation.current = { worldId: viewWorldID, value: frame.rotation };
     setMapSceneFocus(point && frame ? { worldId: viewWorldID, point, entry } : undefined);
     if (point && frame) setSceneCentered(false);
     setRegionEditor(false);
     setSpawnEditor(false);
     setMapMode("3d");
+  }
+  function openLive2D() {
+    if (mapMode === "2d") return;
+    const rotation = liveAtlasRotation.current?.worldId === viewWorldID ? liveAtlasRotation.current.value : 0;
+    if (liveScene.current?.exitToMap(rotation, (canvas, view) => {
+      liveTransition.hold(canvas);
+      liveAtlasViewport.current = { worldId: viewWorldID, view };
+      setMapMode("2d");
+    })) return;
+    liveTransition.clear();
+    setMapMode("2d");
   }
   const canEditWorld =
     !!selectedWorld &&
@@ -1262,16 +1256,10 @@ export default function App() {
   const flarialStart = address.toLowerCase().endsWith(".pcap2") ? undefined : {
     clients: flarialClients,
     selected: flarialClients.includes(flarialChannel) ? flarialChannel : "",
-    blocker: flarialChannel ? (flarialStatus?.channel === flarialChannel ? flarialStatus.blocker : "Checking Flarial…") : undefined,
-    onChange: (channel: string) => {
-      if (channel === flarialChannel) return;
-      setFlarialStatus(undefined);
-      setFlarialNotice("");
-      setFlarialChannel(channel);
-    },
+    onChange: setFlarialChannel,
   };
   async function start() {
-    if (!ready || flarialStart?.blocker) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -1294,7 +1282,7 @@ export default function App() {
         const blocker = await api.StartFlarialCapture(request, channel);
         if (blocker) {
           requestedFlarial.current = "";
-          setFlarialStatus({ channel, blocker });
+          notifyFlarialLaunchFailure(blocker);
           return;
         }
       } else {
@@ -1508,7 +1496,7 @@ export default function App() {
                 <Button
                   variant={mapMode === "2d" ? "secondary" : "ghost"}
                   aria-pressed={mapMode === "2d"}
-                  onClick={() => setMapMode("2d")}
+                  onClick={openLive2D}
                 >
                   2D
                 </Button>
@@ -1725,6 +1713,7 @@ export default function App() {
                     fallback={<div role="status">Loading 3D view …</div>}
                   >
                     <WorldScene
+                      ref={liveScene}
                       key={`${viewWorldID}:${mapGeneration}`}
                       worldId={viewWorldID}
                       name={selectedWorld?.name ?? "Current world"}
@@ -1748,6 +1737,8 @@ export default function App() {
                 ) : (
                   <WorldMap
                     ref={liveAtlas}
+                    initialViewport={liveAtlasViewport.current?.worldId === viewWorldID ? liveAtlasViewport.current.view : undefined}
+                    onTerrainFrame={liveTransition.reveal}
                     emptyDescription="Start a world capture in the main CraftBox window. Terrain appears here as chunks arrive."
                     capturePoints={selectedWorld?.capturePoints}
                     key={`${viewWorldID}:${mapGeneration}`}
@@ -2023,6 +2014,10 @@ export default function App() {
           account={state.loggedIn ? state.account || localization.text("Microsoft account") : ""}
           accountGamertag={accountIdentity.profile?.gamertag}
           accountAvatarURL={accountIdentity.profile?.avatarURL}
+          accountLoading={
+            (!bootstrap && !initError) ||
+            (accountIdentity.loading && !accountIdentity.profile?.gamertag)
+          }
           running={state.running}
           status={
             state.running
@@ -2191,7 +2186,7 @@ export default function App() {
                       />
                       <div className="source-summary-actions">
                         {captureLaunchSettings.current.flarial && state.captureID && (
-                          <Button variant="outline" disabled={!minecraftJoin.canJoin || flarialLaunching || Boolean(flarialStart?.blocker)}
+                          <Button variant="outline" disabled={!minecraftJoin.canJoin || minecraftJoin.launching || flarialLaunching}
                             onClick={() => void openCaptureFlarial(state.captureID!, captureLaunchSettings.current.flarial!)}>
                             Start Flarial again
                           </Button>
@@ -2216,9 +2211,9 @@ export default function App() {
                           <Copy />
                         </Button>
                       </div>
-                      {captureLaunchSettings.current.flarial && (flarialLaunching || flarialNotice) && (
+                      {captureLaunchSettings.current.flarial && flarialLaunching && (
                         <p className="capture-launcher-notice" role="status">
-                          {flarialLaunching ? "Waiting for Minecraft to start with Flarial…" : flarialNotice}
+                          Waiting for Minecraft to start with Flarial…
                         </p>
                       )}
                       <p className="source-summary-details">

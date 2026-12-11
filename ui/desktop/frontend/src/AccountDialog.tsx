@@ -6,6 +6,8 @@ import {
   LoaderCircle,
   LogIn,
   LogOut,
+  Plus,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import AccountIdentity from "./AccountIdentity";
+import { text, useLocale } from "./i18n";
 import type { AccountIdentityState } from "./use-account-profile";
 import { api } from "./bridge";
 import { profileNameError } from "./input-rules";
@@ -48,47 +51,62 @@ export default function AccountDialog({
   authNotice?: string;
   action: (operation: () => Promise<unknown>) => Promise<unknown>;
 }) {
+  useLocale();
   const [profiles, setProfiles] = useState<string[]>([]);
-  const [profileError, setProfileError] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
+  const [profileRevision, setProfileRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [busy, setBusy] = useState(false);
   const locked = running || authenticating || busy;
   useEffect(() => {
-    let active = true;
     setName("");
+    setAdding(false);
     setCopied(false);
     setCopyError(false);
-    setProfileError(false);
-    if (open && !authCode)
-      void api.GetAccountSignInProfiles().then(
-        (values) => {
-          if (active) setProfiles(values);
-        },
-        () => {
-          if (active) {
-            setProfiles([]);
-            setProfileError(true);
-          }
-        },
-      );
+  }, [open, account, authCode]);
+  useEffect(() => {
+    if (!open || authCode) return;
+    let active = true;
+    setProfileStatus("loading");
+    void api.GetAccountSignInProfiles().then(
+      (values) => {
+        if (!active) return;
+        setProfiles(values);
+        setProfileStatus("ready");
+      },
+      () => {
+        if (active) setProfileStatus("error");
+      },
+    );
     return () => {
       active = false;
     };
-  }, [open, account, loggedIn, authCode]);
+  }, [open, account, loggedIn, authCode, profileRevision]);
   function close() {
     onOpenChange(false);
     if (authenticating) void action(() => api.CancelLogin());
   }
-  async function switchProfile(value: string) {
+  async function switchProfile(value: string, signIn = false) {
     setBusy(true);
     try {
-      await action(() => api.SwitchAccount(value));
+      await action(async () => {
+        await api.SwitchAccount(value);
+        if (signIn) await api.Login();
+      });
     } finally {
       setBusy(false);
     }
   }
+  const savedProfiles = Array.from(new Set([account, ...profiles]));
+  const newLabel = name.trim();
+  const duplicate = savedProfiles.some(
+    (value) => value.toLowerCase() === newLabel.toLowerCase(),
+  );
   return (
     <Dialog
       open={open}
@@ -96,15 +114,18 @@ export default function AccountDialog({
         if (!next) close();
       }}
     >
-      <DialogContent className="account-dialog account-dialog-redesigned">
+      <DialogContent
+        className="account-dialog account-dialog-redesigned"
+        resizable={false}
+      >
         <DialogHeader>
           <DialogTitle>
-            {authCode ? "Sign in with Microsoft" : "Your account"}
+            {authCode ? "Sign in with Microsoft" : "Accounts"}
           </DialogTitle>
           <DialogDescription>
             {authCode
               ? "Complete sign-in in your browser"
-              : "Xbox profile and saved sign-ins"}
+              : "Manage your CraftBox sign-ins."}
           </DialogDescription>
         </DialogHeader>
         {authCode ? (
@@ -164,7 +185,11 @@ export default function AccountDialog({
           </div>
         ) : (
           <div className="account-dialog-body">
-            <AccountIdentity loggedIn={loggedIn} accountKey={account} identity={identity} />
+            <AccountIdentity
+              loggedIn={loggedIn}
+              accountKey={account}
+              identity={identity}
+            />
             {!loggedIn && (
               <div className="account-signin-prompt">
                 <p>
@@ -191,71 +216,111 @@ export default function AccountDialog({
                 </small>
               </div>
             )}
-            <details className="account-saved-signins">
-              <summary>
-                Manage saved sign-ins
-                <span translate={account ? "no" : undefined}>{account || "Default account"}</span>
-              </summary>
-              <div>
-                <p>
-                  Keep separate sign-ins for different Microsoft accounts on
-                  this device. These labels do not change your Xbox gamertag.
-                </p>
-                <label htmlFor="saved-account-profile">Saved sign-in</label>
-                <select
-                  id="saved-account-profile"
-                  value={account}
-                  disabled={locked}
-                  onChange={(event) => void switchProfile(event.target.value)}
+            <section
+              className="account-saved-signins"
+              aria-labelledby="saved-signins-heading"
+            >
+              <div className="account-section-heading">
+                <h2 id="saved-signins-heading">CraftBox sign-ins</h2>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={locked || profileStatus !== "ready"}
+                  onClick={() => setAdding((value) => !value)}
+                  aria-expanded={adding}
                 >
-                  {Array.from(new Set([account, ...profiles])).map((value) => (
-                    <option key={value} value={value} translate={value ? "no" : undefined}>
-                      {value || "Default account"}
-                    </option>
-                  ))}
-                </select>
-                {profileError && (
-                  <small role="status">
-                    Saved sign-ins could not be loaded. Reopen this dialog to
-                    retry.
-                  </small>
+                  <Plus /> Add account
+                </Button>
+              </div>
+              {profileStatus === "loading" && (
+                <p role="status">Loading saved sign-ins…</p>
+              )}
+              {profileStatus === "error" && (
+                <div className="account-retry-row">
+                  <p role="status">Saved sign-ins could not be loaded.</p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setProfileRevision((value) => value + 1)}
+                  >
+                    <RefreshCw /> Retry
+                  </Button>
+                </div>
+              )}
+              <ul className="account-profile-list">
+                {(profileStatus === "ready" ? savedProfiles : [account]).map(
+                  (value) => (
+                    <li key={value}>
+                      <span translate={value ? "no" : undefined}>
+                        {value || "Default account"}
+                      </span>
+                      {value === account ? (
+                        <span className="account-active-label">
+                          <Check size={14} /> Active
+                        </span>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={locked}
+                          aria-label={`Switch to ${value || text("Default account")}`}
+                          onClick={() => void switchProfile(value)}
+                        >
+                          Switch
+                        </Button>
+                      )}
+                    </li>
+                  ),
                 )}
-                <label htmlFor="new-account-profile">Add another sign-in</label>
-                <div className="account-add-signin">
+              </ul>
+              {adding && (
+                <form
+                  className="account-add-signin"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (
+                      !locked &&
+                      newLabel &&
+                      !profileNameError(name) &&
+                      !duplicate
+                    )
+                      void switchProfile(newLabel, true);
+                  }}
+                >
+                  <label htmlFor="new-account-profile">Account label</label>
                   <Input
                     id="new-account-profile"
                     value={name}
                     maxLength={80}
-                    validate={profileNameError}
-                    placeholder="A label, e.g. Capture account"
+                    validate={(value) =>
+                      profileNameError(value) ||
+                      (duplicate && newLabel
+                        ? "This account label is already in use."
+                        : "")
+                    }
+                    placeholder="e.g. Capture account"
                     disabled={locked}
                     onChange={(event) => setName(event.target.value)}
                   />
                   <Button
-                    variant="outline"
+                    type="submit"
                     disabled={
                       locked ||
-                      !name.trim() ||
+                      !newLabel ||
                       !!profileNameError(name) ||
-                      profiles.includes(name.trim()) ||
-                      name.trim() === account
+                      duplicate
                     }
-                    onClick={() => void switchProfile(name.trim())}
                   >
-                    Add sign-in
+                    <LogIn /> Add and sign in
                   </Button>
-                </div>
-                <small>
-                  Adding selects an empty sign-in. Then sign in with Microsoft
-                  to connect it.
-                </small>
-              </div>
-            </details>
-            {running && (
-              <p className="account-profile-notice">
-                End the active capture before changing accounts or signing out.
-              </p>
-            )}
+                </form>
+              )}
+              {running && (
+                <p className="account-profile-notice">
+                  End the active capture before switching CraftBox sign-ins.
+                </p>
+              )}
+            </section>
           </div>
         )}
         <DialogFooter>

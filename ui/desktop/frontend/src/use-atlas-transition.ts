@@ -8,7 +8,7 @@ export type AtlasFrame = MapEntry & {
   y: number;
 };
 
-export function useAtlasTransition(active: boolean, source: string) {
+export function useAtlasTransition(source: string) {
   const overlay = useRef<HTMLDivElement>(null);
   const animation = useRef<gsap.core.Tween>(undefined);
   const deadline = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -17,8 +17,10 @@ export function useAtlasTransition(active: boolean, source: string) {
     animation.current?.kill();
     animation.current = undefined;
     clearTimeout(deadline.current);
-    overlay.current?.replaceChildren();
-    overlay.current?.removeAttribute("data-map-transition");
+    const layer = overlay.current;
+    layer?.replaceChildren();
+    layer?.removeAttribute("data-map-transition");
+    if (layer) gsap.set(layer, { clearProps: "opacity" });
   }
 
   function reveal() {
@@ -27,19 +29,18 @@ export function useAtlasTransition(active: boolean, source: string) {
     clearTimeout(deadline.current);
     animation.current?.kill();
     layer.dataset.mapTransition = "revealing";
-    animation.current = gsap.to(layer.firstChild, {
+    animation.current = gsap.to(layer, {
       opacity: 0,
-      duration: 0.2,
-      ease: "power1.out",
+      duration: 0.38,
+      ease: "power2.inOut",
       onComplete: clear,
     });
   }
 
-  function begin(frame: AtlasFrame | undefined): MapEntry | undefined {
+  function hold(canvas: HTMLCanvasElement, point?: { x: number; y: number }) {
     clear();
     const layer = overlay.current;
-    if (!frame || !layer || reduceMapMotion()) return undefined;
-    const { canvas, x, y, scale, rotation } = frame;
+    if (!layer || reduceMapMotion()) return;
     const rect = canvas.getBoundingClientRect();
     const box = layer.getBoundingClientRect();
     if (!rect.width || !rect.height || !canvas.width || !canvas.height) return undefined;
@@ -59,13 +60,22 @@ export function useAtlasTransition(active: boolean, source: string) {
     });
     layer.append(snapshot);
     layer.dataset.mapTransition = "waiting";
-    animation.current = gsap.to(snapshot, {
-      x: rect.width / 2 - x,
-      y: rect.height / 2 - y,
-      duration: 0.25,
-      ease: "power2.out",
+    if (point) animation.current = gsap.to(snapshot, {
+      x: rect.width / 2 - point.x,
+      y: rect.height / 2 - point.y,
+      duration: 0.32,
+      ease: "power3.out",
     });
-    deadline.current = setTimeout(reveal, 1200);
+    deadline.current = setTimeout(reveal, 4000);
+  }
+
+  function begin(frame: AtlasFrame | undefined): MapEntry | undefined {
+    if (!frame) {
+      clear();
+      return;
+    }
+    const { canvas, x, y, scale, rotation } = frame;
+    hold(canvas, { x, y });
     return { scale, rotation };
   }
 
@@ -76,9 +86,5 @@ export function useAtlasTransition(active: boolean, source: string) {
       layer?.replaceChildren();
     };
   }, [source]);
-  useLayoutEffect(() => {
-    if (!active) clear();
-  }, [active]);
-
-  return { overlay, begin, reveal };
+  return { overlay, begin, hold, reveal, clear };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Copy, RefreshCw, UserRound } from "lucide-react";
+import { ChevronRight, Copy, RefreshCw, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AccountIdentityState } from "./use-account-profile";
 import "./account-identity.css";
@@ -40,7 +40,7 @@ export default function AccountIdentity({
               onError={() => setImageFailed(true)}
             />
           ) : (
-            <UserRound size={30} />
+            <UserRound size={22} />
           )}
         </div>
         <div className="account-person-name" aria-live="polite">
@@ -50,13 +50,9 @@ export default function AccountIdentity({
                 (loading ? "Loading Xbox profile…" : "Xbox account")
               : "Connect your Xbox account"}
           </h2>
-          <span className={loggedIn ? "account-connected" : "secondary"}>
-            {loggedIn && <CheckCircle2 size={13} />}
-            {loggedIn
-              ? "Signed in with Microsoft"
-              : "Capture from servers, Realms and friends"}
-          </span>
-          {profile?.presence && <small translate="no">{profile.presence}</small>}
+          {loggedIn && (
+            <span className="account-connected">Signed in with Microsoft</span>
+          )}
         </div>
         {loggedIn && (
           <Button
@@ -70,94 +66,111 @@ export default function AccountIdentity({
           </Button>
         )}
       </div>
-      {profile?.bio && <p className="account-bio" translate="no">{profile.bio}</p>}
-      {profile?.detailsAvailable && (
-        <dl className="account-statistics">
-          {profile.gamerscore !== undefined && profile.gamerscore !== "" && (
-            <div>
-              <dt>Gamerscore</dt>
-              <dd>{profile.gamerscore}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Friends</dt>
-            <dd>{profile.friends}</dd>
-          </div>
-          <div>
-            <dt>Followers</dt>
-            <dd>{profile.followers}</dd>
-          </div>
-          <div>
-            <dt>Following</dt>
-            <dd>{profile.following}</dd>
-          </div>
-        </dl>
-      )}
-      {(error || (profile && !profile.detailsAvailable)) && (
+      {error && (
         <p className="account-profile-notice" role="status">
-          <span>
-            {error
-              ? "Xbox profile could not be loaded."
-              : "Additional Xbox profile details are temporarily unavailable."}
-          </span>{" "}
-          Your saved sign-in is unchanged. Use refresh to try again.
+          Xbox profile could not be loaded. Use refresh to try again.
         </p>
       )}
       {profile && (
-        <dl className="account-claims">
-          {profile.classicGamertag &&
-            profile.classicGamertag !== profile.gamertag && (
-              <>
-                <dt>Classic gamertag</dt>
-                <dd translate="no">{profile.classicGamertag}</dd>
-              </>
+        <details className="account-disclosure" key={accountKey}>
+          <summary>
+            <ChevronRight size={14} /> Xbox profile details
+          </summary>
+          <div className="account-detail-body">
+            {profile.presence && (
+              <p className="account-bio" translate="no">
+                {profile.presence}
+              </p>
             )}
-          {profile.accountTier && (
-            <>
-              <dt>Xbox account tier</dt>
-              <dd translate="no">{profile.accountTier}</dd>
-            </>
-          )}
-          <dt>Local sign-in</dt>
-          <dd translate={accountKey ? "no" : undefined}>{accountKey || "Default account"}</dd>
-          {profile.xuid && (
-            <>
-              <dt>Xbox ID</dt>
-              <dd>
-                <span>{profile.xuid}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Copy Xbox ID"
-                  onClick={() => void copyID("Xbox ID", profile.xuid)}
-                >
-                  <Copy size={13} />
-                </Button>
-              </dd>
-            </>
-          )}
-          {profile.playFabID && (
-            <>
-              <dt>Minecraft PlayFab ID</dt>
-              <dd>
-                <span>{profile.playFabID}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Copy PlayFab ID"
-                  onClick={() => void copyID("PlayFab ID", profile.playFabID!)}
-                >
-                  <Copy size={13} />
-                </Button>
-              </dd>
-            </>
-          )}
-        </dl>
-      )}
-      {copied && (
-        <small role="status">
-          {copied.includes("Could not") ? copied : `${copied} copied`}
-        </small>
+            {profile?.bio && (
+              <p className="account-bio" translate="no">
+                {profile.bio}
+              </p>
+            )}
+            {profile?.detailsAvailable && (
+              <dl className="account-statistics">
+                {profile.gamerscore !== undefined &&
+                  profile.gamerscore !== "" && (
+                    <div>
+                      <dt>Gamerscore</dt>
+                      <dd>{profile.gamerscore}</dd>
+                    </div>
+                  )}
+                <div>
+                  <dt>Friends</dt>
+                  <dd>{profile.friends}</dd>
+                </div>
+                <div>
+                  <dt>Followers</dt>
+                  <dd>{profile.followers}</dd>
+                </div>
+                <div>
+                  <dt>Following</dt>
+                  <dd>{profile.following}</dd>
+                </div>
+              </dl>
+            )}
+            {!profile.detailsAvailable && (
+              <p className="account-profile-notice" role="status">
+                Additional Xbox profile details are temporarily unavailable.
+              </p>
+            )}
+            <dl className="account-claims">
+              {profile.classicGamertag &&
+                profile.classicGamertag !== profile.gamertag && (
+                  <>
+                    <dt>Classic gamertag</dt>
+                    <dd translate="no">{profile.classicGamertag}</dd>
+                  </>
+                )}
+              {profile.accountTier && (
+                <>
+                  <dt>Xbox account tier</dt>
+                  <dd translate="no">{profile.accountTier}</dd>
+                </>
+              )}
+              {profile.xuid && (
+                <>
+                  <dt>Xbox ID</dt>
+                  <dd>
+                    <span>{profile.xuid}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Copy Xbox ID"
+                      onClick={() => void copyID("Xbox ID", profile.xuid)}
+                    >
+                      <Copy size={13} />
+                    </Button>
+                  </dd>
+                </>
+              )}
+              {profile.playFabID && (
+                <>
+                  <dt>Minecraft PlayFab ID</dt>
+                  <dd>
+                    <span>{profile.playFabID}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Copy PlayFab ID"
+                      onClick={() =>
+                        void copyID("PlayFab ID", profile.playFabID!)
+                      }
+                    >
+                      <Copy size={13} />
+                    </Button>
+                  </dd>
+                </>
+              )}
+            </dl>
+            {copied && (
+              <small role="status">
+                {copied.includes("Could not") ? copied : `${copied} copied`}
+              </small>
+            )}
+          </div>
+        </details>
       )}
     </section>
   );

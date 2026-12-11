@@ -322,6 +322,10 @@ func (c *Catalog) texture(name string, face int) tile {
 		}
 	}
 	p := c.terrain[key]
+	if p == "" && key == short && short == "tripwire_hook" {
+		key = "trip_wire_source"
+		p = c.terrain[key]
+	}
 	if p == "" && key == short && short == "iron_chain" {
 		key = "chain1"
 		if face == 2 || face == 3 {

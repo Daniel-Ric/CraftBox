@@ -120,10 +120,15 @@ func New(root string) *Library {
 	return &Library{Root: root, previews: &previewCache{values: map[string]ObjectPreview{}}}
 }
 func (l *Library) rawItems() ([]Item, error) {
-	b, e := os.ReadFile(filepath.Join(l.Root, "index.json"))
+	file, e := openIndex(filepath.Join(l.Root, "index.json"))
 	if os.IsNotExist(e) {
 		return []Item{}, nil
 	}
+	if e != nil {
+		return nil, e
+	}
+	b, e := io.ReadAll(file)
+	file.Close()
 	if e != nil {
 		return nil, e
 	}
@@ -206,7 +211,7 @@ func (l *Library) save(items []Item) error {
 	if e = f.Close(); e != nil {
 		return e
 	}
-	return os.Rename(name, filepath.Join(l.Root, "index.json"))
+	return replaceIndex(name, filepath.Join(l.Root, "index.json"))
 }
 func (l *Library) List() ([]Item, error) {
 	return l.list("")

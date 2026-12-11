@@ -1,6 +1,6 @@
-import { PerspectiveCamera, Vector3 } from "three";
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { expect, test } from "vitest";
-import { animateMapOrbit, mapCameraDistance } from "../src/map-view-transition";
+import { animateMapOrbit, mapCameraDistance, mapExitView } from "../src/map-view-transition";
 
 test("map scale matches the 3D focus plane across viewport sizes and camera zoom", () => {
   const camera = new PerspectiveCamera(90);
@@ -24,5 +24,22 @@ test("the top-down handoff orbits around a stable focus without collapsing the c
     expect(position.distanceTo(end)).toBeLessThan(0.00001);
   } finally {
     tween?.kill();
+  }
+});
+
+test("the return to the atlas preserves world focus and scale for both camera projections", () => {
+  const focus = new Vector3(12, 64, -32);
+  const origin = new Vector3(1024, 0, -512);
+  for (const camera of [
+    new PerspectiveCamera(90),
+    new OrthographicCamera(-200, 200, 200, -200),
+  ]) {
+    camera.position.copy(focus).add(new Vector3(0, 0, 200));
+    const exit = mapExitView(camera, focus, 800, 90, origin)!;
+    expect(exit.view).toMatchObject({ x: 1036, z: -544, rotation: 90 });
+    expect(exit.view.scale).toBeCloseTo(2);
+    expect(exit.overhead.distanceTo(focus)).toBeCloseTo(200);
+    expect(exit.overhead.y).toBeCloseTo(264);
+    expect(exit.overhead.x).toBeGreaterThan(focus.x);
   }
 });

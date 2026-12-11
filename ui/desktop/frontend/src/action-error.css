@@ -17,9 +17,98 @@
 .connection-link>svg {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:content-box;padding:4px;background:var(--popover);color:var(--destructive);}
 .connection-error-summary {color:var(--foreground);line-height:1.65;}
 .connection-error-hint {margin-top:10px!important;font-size:12px;color:var(--muted-foreground);line-height:1.65;}
-.connection-error-technical {margin-top:20px;font-size:12px;color:var(--muted-foreground);}
-.connection-error-technical summary {cursor:pointer;}
-.connection-error-technical .error-details {max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;}
+.connection-error-technical {
+  margin-top: 16px;
+  min-width: 0;
+  font-size: 12px;
+}
+.connection-error-technical summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+}
+.connection-error-technical summary::-webkit-details-marker {
+  display: none;
+}
+.connection-error-technical summary svg {
+  flex: none;
+}
+.connection-error-technical details[open] > summary svg,
+.connection-error-technical[open] > summary svg {
+  transform: rotate(90deg);
+}
+.error-diagnostic {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 5px;
+  padding: 8px 0 0 14px;
+  border-left: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.error-diagnostic .error-diagnostic-cause {
+  margin: 0;
+  color: var(--foreground);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.error-diagnostic-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 11px;
+}
+.error-diagnostic-fields dt {
+  color: var(--muted-foreground);
+}
+.error-diagnostic-fields dd {
+  margin: 0;
+  min-width: 0;
+  user-select: text;
+}
+.error-diagnostic code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+.error-diagnostic-context h3 {
+  margin: 0 0 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.error-diagnostic-context ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.error-diagnostic-context li {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+}
+.error-diagnostic-context li + li {
+  border-top: 1px solid var(--border);
+}
+.error-diagnostic-operation {
+  user-select: text;
+}
+.error-diagnostic-original summary {
+  color: var(--muted-foreground);
+}
+.connection-error-technical .error-details {
+  margin: 0;
+  max-height: 190px;
+  min-width: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .connection-open-log {margin-right:auto;}
 .connection-log-error {color:var(--destructive);font-size:12px;overflow-wrap:anywhere;}
 @keyframes connection-node-in {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}

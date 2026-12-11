@@ -1,10 +1,36 @@
 import { gsap } from "gsap";
-import { MathUtils, PerspectiveCamera, Spherical, Vector3 } from "three";
+import { MathUtils, OrthographicCamera, PerspectiveCamera, Spherical, Vector3 } from "three";
 
 export type MapEntry = {
   scale: number;
   rotation: number;
 };
+export type MapViewport = MapEntry & { x: number; z: number };
+export type MapExitFrame = (canvas: HTMLCanvasElement, view: MapViewport) => void;
+export const MAP_ENTRY_PAUSE = 0.18;
+
+export function mapExitView(
+  camera: PerspectiveCamera | OrthographicCamera,
+  focus: Vector3,
+  height: number,
+  rotation: number,
+  origin?: Vector3,
+) {
+  const radius = camera.position.distanceTo(focus);
+  if (radius < 0.001 || height <= 0) return undefined;
+  const scale = camera instanceof PerspectiveCamera
+    ? mapCameraDistance(camera, height, 1) / radius
+    : height * camera.zoom / (camera.top - camera.bottom);
+  return {
+    view: {
+      x: focus.x + (origin?.x ?? 0),
+      z: focus.z + (origin?.z ?? 0),
+      scale: MathUtils.clamp(scale, 0.001, 64),
+      rotation,
+    },
+    overhead: focus.clone().add(overheadOffset(radius, rotation)),
+  };
+}
 
 export function reduceMapMotion() {
   return typeof window !== "undefined" &&
@@ -44,7 +70,7 @@ export function animateMapOrbit(
   apply(from, 0);
   return gsap.to(progress, {
     value: 1,
-    duration: 0.65,
+    duration: MathUtils.clamp(0.55 + Math.abs(end.phi - start.phi) * 0.26 + Math.abs(turn) * 0.045, 0.58, 1.05),
     delay,
     ease: "power2.inOut",
     onUpdate: () => {
