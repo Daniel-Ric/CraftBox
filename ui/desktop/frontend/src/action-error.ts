@@ -90,17 +90,21 @@ export function connectionErrorPresentation(
     (technical.context.length > 0 || technical.disconnectCode !== undefined) &&
     technical.cause.length <= 180;
   const needsSummary = fallback === genericErrorSummary || fallback === message;
-  const sourceSummary = canShowCause && needsSummary;
+  const hasMinecraftReference =
+    needsSummary &&
+    /^Error:\s*\S/i.test(technical.cause) &&
+    /\breceive minecraft\b/i.test(message);
+  const sourceSummary = canShowCause && needsSummary && !hasMinecraftReference;
   let summary = fallback;
   if (sourceSummary) {
     summary = technical.cause;
-  } else if (needsSummary && /receive minecraft.*Error:/i.test(message)) {
+  } else if (hasMinecraftReference) {
     summary =
       connection?.leg === "client"
-        ? "Minecraft ended its connection with an error."
+        ? "Minecraft ended its connection with an error. Its technical reference is included below."
         : connection?.leg === "server"
-          ? "The server ended the connection with an error."
-          : "The connection ended with an error.";
+          ? "The server ended the connection with an error. Its technical reference is included below."
+          : "The connection ended with an error. Its technical reference is included below.";
   }
   return {
     network,
