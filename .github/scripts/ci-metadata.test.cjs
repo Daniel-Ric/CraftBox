@@ -13,9 +13,9 @@ const base = {
 
 test('default branch publishes a versioned build after a tagless history reset', () => {
   const result = buildMetadata(base, '1.0.0');
-  assert.equal(result.version, '1.0.17');
-  assert.equal(result.build_tag, '1.0.17');
-  assert.equal(result.release_tag, 'v1.0.17');
+  assert.equal(result.version, '1.0.0');
+  assert.equal(result.build_tag, '1.0.0');
+  assert.equal(result.release_tag, 'v1.0.0');
   assert.equal(result.publish, 'true');
 });
 
@@ -61,8 +61,8 @@ test('standard v tags publish their exact version', () => {
   assert.equal(result.publish, 'true');
 });
 
-test('automatic releases advance the base patch and manual versions stay exact', () => {
-  assert.equal(buildMetadata(base, '2.3.4').version, '2.3.21');
+test('initial releases use VERSION and manual versions stay exact', () => {
+  assert.equal(buildMetadata(base, '2.3.4').version, '2.3.4');
   assert.equal(buildMetadata({ ...base, GITHUB_EVENT_NAME: 'workflow_dispatch', INPUT_VERSION: '2.4.0', INPUT_PUBLISH: 'true' }, '1.0.0').build_tag, '2.4.0');
 });
 
@@ -74,9 +74,9 @@ test('invalid versions and GitHub output injection are rejected', () => {
 
 test('preview branch publishes a prerelease without replacing stable latest', () => {
   const result = buildMetadata({ ...base, GITHUB_REF: 'refs/heads/preview' }, '1.0.0');
-  assert.equal(result.version, '1.0.17');
-  assert.equal(result.build_tag, '1.0.17-preview.17');
-  assert.equal(result.release_tag, 'v1.0.17-preview.17');
+  assert.equal(result.version, '1.0.0');
+  assert.equal(result.build_tag, '1.0.0-preview.1');
+  assert.equal(result.release_tag, 'v1.0.0-preview.1');
   assert.equal(result.publish, 'true');
   assert.equal(result.prerelease, 'true');
   assert.equal(result.make_latest, 'false');
@@ -95,7 +95,7 @@ test('master stays stable even when the repository default branch changes', () =
 
 test('manual preview publication uses preview versions and pull requests never publish', () => {
   const manual = buildMetadata({ ...base, GITHUB_REF:'refs/heads/preview', GITHUB_EVENT_NAME:'workflow_dispatch', INPUT_VERSION:'2.0.0', INPUT_PUBLISH:'true' }, '1.0.0');
-  assert.equal(manual.build_tag, '2.0.0-preview.17');
+  assert.equal(manual.build_tag, '2.0.0-preview.1');
   assert.equal(manual.prerelease, 'true');
   for (const branch of ['master','preview']) {
     assert.equal(buildMetadata({ ...base, GITHUB_REF:`refs/heads/${branch}`, GITHUB_EVENT_NAME:'pull_request', INPUT_PUBLISH:'true' }, '1.0.0').publish, 'false');
@@ -149,4 +149,31 @@ test('preview ordering searches past a full stable release page', async () => {
   await assert.rejects(publicationAllowed(fixture),/must be newer/);
   fixture.tag='v1.0.31-preview.31';
   assert.equal(await publicationAllowed(fixture),true);
+});
+
+test('only the highest change since Stable affects the next version', () => {
+  const releases = [{ tag: 'v1.0.130', prerelease: false }];
+  const select = changes => buildMetadata({ ...base, GITHUB_RUN_NUMBER: '890' }, '1.0.0', releases, () => changes).version;
+  assert.equal(select(['fix(ui): preserve focus']), '1.0.131');
+  assert.equal(select(['feat(ui): add filters', 'fix(ui): preserve focus']), '1.1.0');
+  assert.equal(select(['fix!: remove a legacy option', 'feat: add filters']), '2.0.0');
+  assert.equal(select(['refactor: migrate settings\n\nBREAKING CHANGE: reset the profile']), '2.0.0');
+  assert.equal(select(['docs: describe the feature flag']), '1.0.131');
+});
+
+test('preview counters are per target version and do not inflate stable versions', () => {
+  const ref = { ...base, GITHUB_REF: 'refs/heads/preview' };
+  const releases = [
+    { tag: 'v1.0.129-preview.129', prerelease: true },
+    { tag: 'v1.0.130', prerelease: false },
+    { tag: 'v1.1.0-preview.9', prerelease: true },
+    { tag: 'v1.1.0-preview.10', prerelease: true },
+    { tag: 'v1.0.9', prerelease: false },
+  ];
+  const changes = () => ['feat: add filters', 'fix: persist filters'];
+  assert.equal(buildMetadata(ref, '1.0.0', releases, changes).build_tag, '1.1.0-preview.11');
+  assert.equal(buildMetadata(ref, '1.0.0', releases, changes, ['v1.1.0-preview.10']).build_tag, '1.1.0-preview.10');
+  assert.equal(buildMetadata(base, '1.0.0', releases, changes).build_tag, '1.1.0');
+  assert.equal(buildMetadata(ref, '1.0.0', releases, () => ['feat!: change file format']).build_tag, '2.0.0-preview.1');
+  assert.equal(buildMetadata(base, '3.0.0', releases, changes).version, '3.0.0');
 });

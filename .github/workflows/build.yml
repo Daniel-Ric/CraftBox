@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version (X.Y.Z; empty uses VERSION)
+        description: Release version (X.Y.Z; empty selects the version from changes since Stable)
         type: string
         default: ''
       publish:
@@ -44,16 +44,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Test CI metadata
         run: node --test .github/scripts/ci-metadata.test.cjs
-      - name: Select CraftBox version
-        id: metadata
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-          INPUT_PUBLISH: ${{ inputs.publish }}
-          REPO_KEY: ${{ github.event_name != 'pull_request' && secrets.REPO_KEY || '' }}
-        run: node .github/scripts/ci-metadata.cjs
       - name: Read published release baselines
         id: releases
         uses: actions/github-script@v9
@@ -62,6 +56,14 @@ jobs:
           script: |
             const releases = await github.paginate(github.rest.repos.listReleases, { ...context.repo, per_page: 100 });
             return JSON.stringify(releases.filter(release => !release.draft).map(release => ({ tag: release.tag_name, prerelease: release.prerelease })));
+      - name: Select CraftBox version
+        id: metadata
+        env:
+          CRAFTBOX_PUBLISHED_RELEASES: ${{ steps.releases.outputs.result }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          REPO_KEY: ${{ github.event_name != 'pull_request' && secrets.REPO_KEY || '' }}
+        run: node .github/scripts/ci-metadata.cjs
 
   build:
     name: Build ${{ matrix.artifact }}
