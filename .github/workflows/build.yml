@@ -247,7 +247,7 @@ jobs:
         if: steps.current.outputs.result == 'true'
         uses: ncipollo/release-action@v1
         with:
-          name: CraftBox ${{ needs.metadata.outputs.build_tag }}
+          name: ${{ needs.metadata.outputs.release_tag }}
           tag: ${{ needs.metadata.outputs.release_tag }}
           commit: ${{ github.sha }}
           prerelease: ${{ needs.metadata.outputs.prerelease }}
