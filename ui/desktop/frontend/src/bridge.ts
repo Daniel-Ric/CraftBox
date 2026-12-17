@@ -271,6 +271,11 @@ export type WorldRegion = {
   move: boolean;
 };
 export interface Backend {
+  SampleVersions():Promise<{name:string;sha:string}[]>;
+  CompareSamples(from:string,to:string):Promise<{files:{path:string;status:string}[]; registries:{kind:string;added:string[];removed:string[]}[];missing:string[]}>;
+  PreviewSample(sha:string,path:string):Promise<BL.LabPreview>;
+  ExportSampleFile(sha:string,path:string):Promise<string>;
+  ExportSampleDiff(from:string,to:string,scope:string):Promise<string>;
   GetBedrockSnapshots():Promise<BL.LabSnapshot[]>;
   GetBedrockSnapshot(id:string):Promise<BL.LabSnapshot>;
   QueryBedrockFiles(query:BL.LabQuery):Promise<BL.LabPage>;

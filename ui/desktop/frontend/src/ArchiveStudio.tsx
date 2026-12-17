@@ -56,6 +56,7 @@ import {
 import "./archive.css";
 import ArchiveFileTable from "./ArchiveFileTable";
 import "./archive-workspace.css";
+import VersionDiff from "./VersionDiff";
 import ArchiveDiff from "./ArchiveDiff";
 import { changeSummary, packPath } from "./archive-diff";
 import { bedrockLabNotices } from "./bedrock-lab-notices";
@@ -159,6 +160,7 @@ export default function ArchiveStudio() {
       );
     } catch {}
   }, [previewWidth]);
+  const [versionDiff, setVersionDiff] = useState(false);
   const [snapshots, setSnapshots] = useState<LabSnapshot[]>([]),
     [installations, setInstallations] = useState<MinecraftInstallation[]>([]),
     [installation, setInstallation] = useState(""),
@@ -606,6 +608,7 @@ export default function ArchiveStudio() {
       else setSource(p);
     }
   }
+  if (versionDiff) return <VersionDiff close={() => setVersionDiff(false)} />;
   return (
     <section
       className={`lab-workspace archive-workspace${propertiesOpen ? " properties-open" : ""}`}
@@ -798,6 +801,9 @@ export default function ArchiveStudio() {
           </label>
         )}
         <span className="archive-context-spacer" />
+        <Button variant="ghost" onClick={() => setVersionDiff(true)}>
+          <ArrowLeftRight size={14} /> Version diff
+        </Button>
         <Button
           variant="ghost"
           aria-label="Snapshot library"
