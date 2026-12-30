@@ -1,7 +1,8 @@
 import type { Material } from "three";
+import type { PackedPart } from "./bridge";
 
 
-export function foliageAttributes(positions: Float32Array) {
+export function foliageAttributes(positions: Float32Array, runs?: PackedPart["blockRuns"]) {
   const flags = new Uint8Array(positions.length / 3),
     eps = 1e-4;
   for (let v = 0; v + 3 < flags.length; v += 4) {
@@ -32,6 +33,11 @@ export function foliageAttributes(positions: Float32Array) {
         flags.fill(2, v, v + 4);
     }
   }
+  let start = 0;
+  for (const run of runs ?? []) {
+    if (run.name.includes("leaves")) flags.fill(3, start, run.end);
+    start = run.end;
+  }
   return flags;
 }
 export function installFoliageLighting(material: Material) {
@@ -51,13 +57,13 @@ export function installFoliageLighting(material: Material) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float vFoliage;",
+        "#include <common>\n#define TERRAIN_FOLIAGE\nvarying float vFoliage;",
       )
       .replace(
         "#include <normal_fragment_begin>",
-        "#include <normal_fragment_begin>\nif(vFoliage>0.5){vec3 canopy=normalize(mat3(viewMatrix)*vec3(0.0,1.0,0.0));normal=vFoliage>1.5?normalize(normal*.55+canopy*.85):canopy;nonPerturbedNormal=normal;}",
+        "#include <normal_fragment_begin>\nif(vFoliage>0.5 && vFoliage<2.5){vec3 canopy=normalize(mat3(viewMatrix)*vec3(0.0,1.0,0.0));normal=vFoliage>1.5?normalize(normal*.55+canopy*.85):canopy;nonPerturbedNormal=normal;}",
       );
   };
   const previous = cache();
-  material.customProgramCacheKey = () => previous + "-canopy-vines-v2";
+  material.customProgramCacheKey = () => previous + "-canopy-vines-v3";
 }

@@ -2184,7 +2184,7 @@ export class RenderEngine {
         "foliage",
         new THREE.BufferAttribute(
           part.mode === "mask"
-            ? foliageAttributes(part.positions)
+            ? foliageAttributes(part.positions, part.blockRuns)
             : new Uint8Array(part.positions.length / 3),
           1,
         ),
