@@ -99,6 +99,9 @@ func (r *ReplayConnector) handleLoginSequence(pk packet.Packet) (bool, bool, err
 	case *packet.StartGame:
 		r.SetGameData(minecraft.GameData{
 			WorldName:                    pk.WorldName,
+			LevelID:                      pk.LevelID,
+			ServerJoinInformation:        pk.ServerJoinInformation,
+			PlatformBroadcastMode:        pk.PlatformBroadcastMode,
 			WorldSeed:                    pk.WorldSeed,
 			Difficulty:                   pk.Difficulty,
 			EntityUniqueID:               pk.EntityUniqueID,
