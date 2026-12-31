@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "./bridge";
+import { ServerImage, useServerDirectory } from "./ServerDirectory";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -198,6 +199,7 @@ export default function Marketplace({
     };
   }, []);
   const available = online && loggedIn;
+  const { cards } = useServerDirectory(available && !!discovery && environment === "production", account, discovery);
   useEffect(() => {
     let current = true;
     setPlayerCounts({});
@@ -311,7 +313,11 @@ export default function Marketplace({
     const timer = setTimeout(() => setSubmitted(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const source = discovery?.sources.find((s) => s.id === sourceID);
+  const entries = (discovery?.sources ?? []).map(s => {
+    const card = cards[s.experienceId?.toLowerCase()];
+    return { ...s, card, name: card?.name || s.name };
+  });
+  const source = entries.find((s) => s.id === sourceID);
   const relation = view;
   const query = useMemo<MarketQuery>(
     () => ({
@@ -593,10 +599,10 @@ export default function Marketplace({
       if (path) setNotice(`Metadata saved to ${path}`);
     });
   }
-  const shownSources = (discovery?.sources || []).filter(
+  const shownSources = entries.filter(
     (s) =>
       (sourceKind === "all" || s.kind === sourceKind) &&
-      `${s.name} ${s.creator}`
+      `${s.name} ${s.creator} ${s.card?.creator ?? ""} ${s.card?.motd ?? ""} ${s.overview.name}`
         .toLowerCase()
         .includes(sourceSearch.toLowerCase()),
   ).sort((a, b) => (playerCounts[b.id] ?? -1) - (playerCounts[a.id] ?? -1) || a.name.localeCompare(b.name));
@@ -785,18 +791,19 @@ export default function Marketplace({
                   aria-pressed={s.id === sourceID}
                   onClick={() => { setSourceID(s.id); setSourcesOpen(false); }}
                 >
-                  <div className="market-source-image">
-                    <Thumbnail
+                  <div className={s.card?.image ? "market-source-image server-art" : "market-source-image"}>
+                    <ServerImage src={s.card?.image} fallback={<Thumbnail
                       item={s.overview}
                       preferredImage={discoveryBanner(s.overview)}
-                    />
+                    />} />
                   </div>
                   <span className="market-source-copy">
                     <strong translate="no">{s.name}</strong>
                     <small>
-                      <span translate={s.creator ? "no" : undefined}>{s.creator || "Unknown creator"}</span>
+                      <span translate={s.card?.creator || s.creator ? "no" : undefined}>{s.card?.creator || s.creator || "Unknown creator"}</span>
                       {" - "}{s.kind === "featured" ? "Featured server" : "Experience"}
                     </small>
+                    {s.card?.motd && <small translate="no">{s.card.motd}</small>}
                     {playerCounts[s.id] !== undefined && <small className="market-source-players">{playerCounts[s.id].toLocaleString(formatLocale("en-US"))} players online</small>}
                   </span>
                 </button>
