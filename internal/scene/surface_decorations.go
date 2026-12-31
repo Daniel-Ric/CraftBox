@@ -234,6 +234,39 @@ func (c *Catalog) hangingVineModel(name string) blockModel {
 	}
 	return m
 }
+func (c *Catalog) endRodModel(name string, props map[string]any) blockModel {
+	m := blockModel{name: name, mode: "opaque"}
+	tex := c.texture(name, 2)
+	appendModelBox(&m, box{[3]float32{6.0 / 16, 0, 6.0 / 16}, [3]float32{10.0 / 16, 1.0 / 16, 10.0 / 16}}, tex)
+	appendModelBox(&m, box{[3]float32{7.0 / 16, 1.0 / 16, 7.0 / 16}, [3]float32{9.0 / 16, 1, 9.0 / 16}}, tex)
+	visible := m.quads[:0]
+	for i, q := range m.quads {
+		switch {
+		case i == 2 || i == 3:
+			cropQuadUV(&q, 2, 3, 6, 7, 16, 16)
+		case i < 6:
+			cropQuadUV(&q, 2, 2, 6, 3, 16, 16)
+		case q.normal[1] < 0:
+			continue
+		case q.normal[1] > 0:
+			cropQuadUV(&q, 2, 0, 4, 2, 16, 16)
+		default:
+			cropQuadUV(&q, 0, 0, 2, 15, 16, 16)
+		}
+		visible = append(visible, q)
+	}
+	m.quads = visible
+	face := 1
+	if props["facing_direction"] != nil {
+		face = mountedFace(props)
+		if face >= 2 {
+			face ^= 1
+		}
+	}
+	mountModel(&m, face)
+	return m
+}
+
 func (c *Catalog) lightningRodModel(name string, props map[string]any) blockModel {
 	m := blockModel{name: name, mode: "opaque"}
 	textureName := strings.Replace(name, "minecraft:waxed_", "minecraft:", 1)
