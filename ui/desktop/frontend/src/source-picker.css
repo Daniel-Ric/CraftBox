@@ -384,3 +384,83 @@
     display: none;
   }
 }
+
+.source-browser-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.server-cover {
+  width: clamp(72px, 23%, 126px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  flex: none;
+  border-radius: 3px;
+}
+.server-selection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.server-selection strong {
+  display: block;
+  color: var(--foreground);
+}
+.source-browser-row .server-motd {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--foreground);
+  margin-top: 3px;
+}
+.server-profile {
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.server-profile h3 {
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.server-profile p,
+.server-creator {
+  color: var(--muted-foreground);
+  margin: 4px 0 10px;
+}
+.server-landscape {
+  position: relative;
+  margin: -20px -20px 16px;
+  overflow: hidden;
+  background: var(--well);
+}
+.server-landscape img:first-child:not(.server-logo) {
+  width: 100%;
+  aspect-ratio: 2.45;
+  object-fit: cover;
+}
+.server-landscape .server-logo {
+  position: absolute;
+  inset: 12% 6%;
+  width: 48%;
+  height: 76%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px #0009);
+}
+.server-profile details {
+  border-top: 1px solid var(--border);
+  padding-block: 4px;
+}
+.server-profile summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.server-profile details img { width: 100%; margin-top: 8px; }
+.server-extras > summary { color: var(--muted-foreground); font-size: 12px; }
+.server-activities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.server-activities details[open] { grid-column: 1 / -1; }
+@media (max-width: 720px) {
+  .server-landscape { margin: -16px -16px 12px; }
+  .source-browser-row:has(.server-cover) { gap: 8px; padding: 10px; }
+  .source-browser-row .source-browser-player-count { max-width: 27%; }
+}

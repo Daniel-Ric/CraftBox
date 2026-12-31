@@ -411,41 +411,60 @@ func (w *World) QueueBlockUpdate(pos protocol.BlockPos, ridTo uint32, layer uint
 }
 
 func (w *World) SetBlockNBT(pos cube.Pos, nbt map[string]any, merge bool) error {
+	if merge {
+		_, err := w.MergeBlockNBT(pos, nbt)
+		return err
+	}
 	w.stateLock.Lock()
 	defer w.stateLock.Unlock()
 	chunkPos, _ := cubePosInChunk(pos)
-
 	ch, ok, err := w.loadChunkLocked(chunkPos)
-	if err != nil {
+	if err != nil || !ok {
 		return err
 	}
-	if !ok {
-		return nil
+	if ch.BlockEntities == nil {
+		ch.BlockEntities = make(map[cube.Pos]map[string]any)
 	}
-
-	if merge {
-		if pos.Y() < ch.Range().Min() || pos.Y() > ch.Range().Max() {
-			return fmt.Errorf("block entity Y %d is outside captured terrain height", pos.Y())
-		}
-		if ch.BlockEntities == nil {
-			ch.BlockEntities = make(map[cube.Pos]map[string]any)
-		}
-		if ch.BlockEntities[pos] == nil {
-			if block, found := w.BlockRegistry.BlockByRuntimeID(ch.Block(uint8(pos.X()&15), int16(pos.Y()), uint8(pos.Z()&15), 0)); found {
-				if native, ok := block.(world.NBTer); ok {
-					ch.BlockEntities[pos] = native.EncodeNBT()
-				}
-			}
-			if ch.BlockEntities[pos] == nil {
-				ch.BlockEntities[pos] = map[string]any{}
-			}
-		}
-		maps.Copy(ch.BlockEntities[pos], nbt)
-	} else {
-		ch.BlockEntities[pos] = nbt
-	}
-
+	ch.BlockEntities[pos] = nbt
 	return w.storeChunkLocked(chunkPos, ch)
+}
+
+func (w *World) MergeBlockNBT(pos cube.Pos, nbt map[string]any) (bool, error) {
+	w.stateLock.Lock()
+	defer w.stateLock.Unlock()
+	if w.discarded {
+		return false, nil
+	}
+	chunkPos, _ := cubePosInChunk(pos)
+	ch, ok, err := w.loadChunkLocked(chunkPos)
+	if err != nil || !ok {
+		return false, err
+	}
+	if pos.Y() < ch.Range().Min() || pos.Y() > ch.Range().Max() {
+		return false, fmt.Errorf("block entity Y %d is outside captured terrain height", pos.Y())
+	}
+	existing := ch.BlockEntities[pos]
+	if existing == nil && w.BlockRegistry != nil {
+		b, found := w.BlockRegistry.BlockByRuntimeID(ch.Block(uint8(pos.X()&15), int16(pos.Y()), uint8(pos.Z()&15), 0))
+		if native, ok := b.(world.NBTer); found && ok {
+			existing = native.EncodeNBT()
+			if _, hasItems := existing["Items"]; !hasItems {
+				return false, nil
+			}
+		}
+	}
+	if existing == nil {
+		return false, nil
+	}
+	if ch.BlockEntities == nil {
+		ch.BlockEntities = make(map[cube.Pos]map[string]any)
+	}
+	maps.Copy(existing, nbt)
+	ch.BlockEntities[pos] = existing
+	if err := w.storeChunkLocked(chunkPos, ch); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (w *World) StoreEntity(id entity.RuntimeID, es *entity.Entity) {

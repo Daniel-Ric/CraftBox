@@ -623,7 +623,7 @@ func (w *worldsHandler) packetHandlerIngame(_pk packet.Packet, toServer bool, ti
 		default:
 
 			existing, ok := w.serverState.openItemContainers[byte(pk.WindowID)]
-			if ok {
+			if ok && pk.WindowID <= 255 && existing != nil {
 				existing.Content = pk
 			}
 		}
@@ -634,7 +634,9 @@ func (w *worldsHandler) packetHandlerIngame(_pk packet.Packet, toServer bool, ti
 			if w.serverState.playerInventory == nil {
 				w.serverState.playerInventory = make([]protocol.ItemInstance, 36)
 			}
-			w.serverState.playerInventory[pk.Slot] = pk.NewItem
+			if uint64(pk.Slot) < uint64(len(w.serverState.playerInventory)) {
+				w.serverState.playerInventory[pk.Slot] = pk.NewItem
+			}
 		case protocol.WindowIDOffHand:
 			w.mapUI.rememberOffhand(pk.NewItem)
 			if w.mapUI.Enabled() {
@@ -643,7 +645,7 @@ func (w *worldsHandler) packetHandlerIngame(_pk packet.Packet, toServer bool, ti
 		default:
 
 			existing, ok := w.serverState.openItemContainers[byte(pk.WindowID)]
-			if ok {
+			if ok && pk.WindowID <= 255 && existing != nil && existing.Content != nil && uint64(pk.Slot) < uint64(len(existing.Content.Content)) {
 				existing.Content.Content[pk.Slot] = pk.NewItem
 			}
 		}
@@ -667,22 +669,20 @@ func (w *worldsHandler) packetHandlerIngame(_pk packet.Packet, toServer bool, ti
 				break
 			}
 
-			if existing.Content == nil {
-				break
-			}
-
+			delete(w.serverState.openItemContainers, byte(pk.WindowID))
+			var saved bool
 			var captureErr error
 			w.currentWorld(func(world *worldstate.World) {
-				captureErr = w.captureContainerInventory(world, existing)
+				saved, captureErr = w.captureContainerInventory(world, existing)
 			})
 			if captureErr != nil {
 				logrus.WithError(captureErr).Warn("Container contents could not be captured; preserving existing block-entity data")
 				break
 			}
 
-			w.session.SendMessage(locale.Loc("saved_block_inv", nil))
-
-			delete(w.serverState.openItemContainers, byte(pk.WindowID))
+			if saved {
+				w.session.SendMessage(locale.Loc("saved_block_inv", nil))
+			}
 		}
 	}
 

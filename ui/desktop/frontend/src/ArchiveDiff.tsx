@@ -35,16 +35,18 @@ export default function ArchiveDiff({
   beforeLabel,
   afterLabel,
   status,
+  initialMode = "summary",
 }: {
+  initialMode?: "summary" | "unified";
   before: LabPreview | null;
   after: LabPreview | null;
   beforeLabel: string;
   afterLabel: string;
   status: string;
 }) {
-  const [requestedMode, setMode] = useState("summary"),
+  const [requestedMode, setMode] = useState<string>(initialMode),
     [full, setFull] = useState(false),
-    [source, setSource] = useState(false),
+    [source, setSource] = useState(status === "reformatted"),
     [page, setPage] = useState(0);
   const json =
     [before, after].some(Boolean) &&

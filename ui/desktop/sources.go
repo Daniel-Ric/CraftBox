@@ -11,12 +11,13 @@ import (
 	"github.com/Daniel-Ric/CraftBox/utils/auth"
 	"github.com/Daniel-Ric/CraftBox/utils/connectinfo"
 	"github.com/Daniel-Ric/CraftBox/utils/nethernet/p2p"
-	"github.com/google/uuid"
+
 	nativeGatherings "github.com/sandertv/gophertunnel/minecraft/service/gatherings"
 	"github.com/sirupsen/logrus"
 )
 
 type Source struct {
+	ExperienceID      string              `json:"experienceId,omitempty"`
 	ProfileID         string              `json:"profileId,omitempty"`
 	ProfileName       string              `json:"profileName,omitempty"`
 	ID                string              `json:"id"`
@@ -39,6 +40,42 @@ type Source struct {
 	StartsAt          string              `json:"startsAt,omitempty"`
 	EndsAt            string              `json:"endsAt,omitempty"`
 	Probe             *sourceprobe.Result `json:"probe,omitempty"`
+}
+
+func (a *App) GetSourcePlayerCounts() (map[string]int, error) {
+	account := auth.Auth.Account()
+	if account == nil {
+		return nil, errors.New("Sign in with your Microsoft account")
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
+	defer cancel()
+	client, err := account.Gatherings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	token, err := account.MCToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	countCtx, stop := context.WithTimeout(ctx, 8*time.Second)
+	defer stop()
+	counts, err := client.GetPlayerCounts(countCtx, token)
+	if err != nil {
+		logrus.WithField("part", "Sources").WithError(err).Warn("Could not fetch experience player counts")
+		var limited *nativeGatherings.PlayerCountRateLimitError
+		if errors.As(err, &limited) {
+			return nil, errors.New("Minecraft is temporarily limiting player-count requests. Please try again later.")
+		}
+		return nil, errors.New("Experience counts unavailable")
+	}
+	if account != auth.Auth.Account() {
+		return nil, errors.New("The account changed while loading. Reload the sources")
+	}
+	out := make(map[string]int, len(counts))
+	for id, n := range counts {
+		out[id.String()] = n
+	}
+	return out, nil
 }
 
 func (a *App) ListSources(kind string) ([]Source, error) {
@@ -116,7 +153,7 @@ func (a *App) ListSources(kind string) ([]Source, error) {
 			s.CrossPlayDisabled = world.CrossPlayDisabled
 			s.Route = "NetherNet · Xbox signaling"
 		}
-	case "events", "experiences", "featured":
+	case "events", "experiences", "featured", "servers":
 		client, err := account.Gatherings(ctx)
 		if err != nil {
 			return nil, err
@@ -125,49 +162,39 @@ func (a *App) ListSources(kind string) ([]Source, error) {
 		if err != nil {
 			return nil, err
 		}
-		if kind != "featured" {
-			list, err := client.GetExperiences(ctx, token)
-			if err != nil {
-				return nil, err
+		list, err := client.GetCatalog(ctx, token)
+		if err != nil {
+			return nil, err
+		}
+		var counts map[string]int
+		var countErr error
+		if kind != "servers" {
+			counts, countErr = a.GetSourcePlayerCounts()
+		}
+		for _, entry := range list {
+			public := entry.Address != ""
+			if kind != "servers" && public != (kind == "featured") {
+				continue
 			}
-			countCtx, stopCounts := context.WithTimeout(ctx, 8*time.Second)
-			counts, countErr := client.GetPlayerCounts(countCtx, token)
-			stopCounts()
-			countLog := logrus.WithField("part", "Sources").WithField("kind", kind)
-			if countErr != nil {
-				countLog.WithError(countErr).Warn("Could not fetch experience player counts")
+			target := &connectinfo.ConnectInfo{}
+			target.SetFeaturedServer(&entry)
+			if public {
+				add("source:featured:"+entry.Name, entry.Name, entry.Address, target, true)
 			} else {
-				countLog.WithFields(logrus.Fields{"records": len(counts), "experiences": len(list)}).Debug("Fetched experience player counts")
+				add("source:experience:"+entry.ExperienceId, entry.Name, entry.Description, target, true)
 			}
-			for _, experience := range list {
-				target := &connectinfo.ConnectInfo{}
-				target.SetFeaturedServer(&experience)
-				add("source:experience:"+experience.ExperienceId, experience.Name, experience.Description, target, true)
-				s := &sources[len(sources)-1]
-				s.OnDemand = true
-				if countErr != nil {
-					s.PlayerCountError = "Experience counts unavailable"
-					var limited *nativeGatherings.PlayerCountRateLimitError
-					if errors.As(countErr, &limited) {
-						s.PlayerCountError = "Minecraft is temporarily limiting player-count requests. Please try again later."
-					}
-				} else if id, err := uuid.Parse(experience.ExperienceId); err == nil {
-					if n, ok := counts[id]; ok {
-						s.Players = &n
-					}
-				}
+			s := &sources[len(sources)-1]
+			s.ExperienceID = entry.ExperienceId
+			s.OnDemand = !public
+			if countErr != nil {
+				s.PlayerCountError = countErr.Error()
+			} else if n, ok := counts[entry.ExperienceId]; ok {
+				s.Players = &n
+			}
+			if public {
+				s.Route = "NetherNet · HTTP signaling"
+			} else {
 				s.Route = "NetherNet · On-demand experience"
-			}
-		} else {
-			list, err := client.GetFeaturedServers(ctx, token)
-			if err != nil {
-				return nil, err
-			}
-			for _, server := range list {
-				target := &connectinfo.ConnectInfo{}
-				target.SetFeaturedServer(&server)
-				add("source:featured:"+server.Name, server.Name, server.Address, target, true)
-				sources[len(sources)-1].Route = "NetherNet · HTTP signaling"
 			}
 		}
 	default:

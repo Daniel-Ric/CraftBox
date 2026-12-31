@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/Daniel-Ric/CraftBox/assets"
 	"github.com/Daniel-Ric/CraftBox/internal/diagnostics"
+	"github.com/Daniel-Ric/CraftBox/internal/serverart"
 	"github.com/Daniel-Ric/CraftBox/ui/messages"
 	"github.com/Daniel-Ric/CraftBox/utils"
 	"github.com/Daniel-Ric/CraftBox/utils/auth"
@@ -78,7 +80,7 @@ func (g *GUI) Start(ctx context.Context, cancel context.CancelCauseFunc) error {
 		Title:  "CraftBox", Width: 1240, Height: 820, MinWidth: 760, MinHeight: 600,
 		BackgroundColour: &options.RGBA{R: 29, G: 33, B: 40, A: 255},
 		Windows:          &windows.Options{Theme: windows.Dark, CustomTheme: windowTheme},
-		AssetServer:      &assetserver.Options{Assets: assets}, Bind: []interface{}{g.app},
+		AssetServer:      &assetserver.Options{Assets: assets, Handler: http.HandlerFunc(serverart.Serve)}, Bind: []interface{}{g.app},
 		OnStartup: func(wctx context.Context) {
 			diagnostics.Record("info", "desktop", "window.started", "Main workspace opened", nil)
 

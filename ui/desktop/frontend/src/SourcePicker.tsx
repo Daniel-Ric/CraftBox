@@ -33,6 +33,7 @@ import {
   type MinecraftSourceProfile,
 } from "./bridge";
 import "./source-picker.css";
+import { ServerDetails, ServerImage, useServerDirectory } from "./ServerDirectory";
 
 const sourceNames: Record<string, string> = {
   custom: "Custom address",
@@ -50,8 +51,10 @@ const selectableSource = (source: Source, kind: string) => {
   return source.probe.reachable || source.probe.discovery === "session";
 };
 const count = (s: Source) => {
+  if (s.experienceId && !s.onDemand && s.players !== undefined)
+    return s.players.toLocaleString(formatLocale());
   if (s.onDemand && s.probe?.players === undefined && s.players !== undefined)
-    return String(s.players);
+    return s.players.toLocaleString(formatLocale());
   const players = s.probe?.players ?? s.players,
     capacity = s.probe?.maxPlayers ?? s.maxPlayers;
   return capacity === undefined && players !== undefined
@@ -121,6 +124,23 @@ recentAddresses?:string[];
   const epoch = useRef(0),
     customEpoch = useRef(0);
   const inspections = useRef(new Set<string>());
+  const discovery = kind === "featured" || kind === "events";
+  const { cards, status: directoryStatus } = useServerDirectory(open && loggedIn && discovery, accountKey, revision);
+  const catalog = useRef<Promise<Source[]> | undefined>(undefined);
+  const [totals, setTotals] = useState<Record<string, number>>();
+  const [countError, setCountError] = useState("");
+  useEffect(() => {
+    catalog.current = undefined;
+    setTotals(undefined);
+    setCountError("");
+    if (!open || !loggedIn || !discovery) return;
+    let active = true;
+    void api.GetSourcePlayerCounts().then(
+      result => { if (active) setTotals(result); },
+      error => { if (active) setCountError(message(error)); },
+    );
+    return () => { active = false; };
+  }, [open, loggedIn, discovery, accountKey, revision]);
   useEffect(() => {
     if (open) {setKind(initialKind);setSaved(previous=>[...new Set([...(recentAddresses??[]),...previous])].slice(0,10))}
   }, [open, initialKind]);
@@ -159,7 +179,10 @@ recentAddresses?:string[];
             }
             return catalog.sources;
           })
-        : api.ListSources(kind);
+        : discovery
+          ? (catalog.current ??= api.ListSources("servers")).then(list =>
+              list.filter(s => Boolean(s.onDemand) === (kind === "events")))
+          : api.ListSources(kind);
     void request
       .then(async (result) => {
         if (sequence !== epoch.current) return;
@@ -285,8 +308,15 @@ recentAddresses?:string[];
       /* Preferences may be unavailable. */
     }
   }
+  const entries = sources.map(s => {
+    if (!discovery || !s.experienceId) return s;
+    const id = s.experienceId.toLowerCase();
+    const card = cards[id];
+    return { ...s, card, name: card?.name || s.name, catalogName: s.name,
+      players: totals?.[id] ?? s.players, playerCountError: countError || s.playerCountError };
+  });
   const selected =
-      kind === "custom" ? customSource : sources.find((s) => s.id === chosen),
+      kind === "custom" ? customSource : entries.find((s) => s.id === chosen),
     p = selected?.probe,
     busy = checking.includes(
       kind === "custom" ? "custom" : (selected?.id ?? ""),
@@ -305,21 +335,27 @@ recentAddresses?:string[];
     const name = profileName(source);
     return name ? `${source.address} · ${name}` : source.description || source.address;
   };
-  const visible = sources
+  const population = (s: Source) => discovery
+    ? s.players ?? s.probe?.players ?? -1
+    : s.probe?.players ?? s.players ?? -1;
+  const visible = entries
     .filter(
       (s) =>
         (kind !== "minecraft" || !profile || s.profileId === profile) &&
-        `${s.name} ${sourceDescription(s)} ${s.address} ${s.host ?? ""}`
+        [s.name, "catalogName" in s ? s.catalogName : "", sourceDescription(s), s.address,
+          s.host, s.card?.creator, s.card?.motd, s.card?.description]
+          .join(" ")
           .toLowerCase()
           .includes(search.toLowerCase()),
     )
     .sort(
       (a, b) =>
         Number(selectableSource(b, kind)) - Number(selectableSource(a, kind)) ||
-        (b.probe?.players ?? b.players ?? -1) -
-          (a.probe?.players ?? a.players ?? -1) ||
+        Number(!!b.card?.spotlight) - Number(!!a.card?.spotlight) ||
+        population(b) - population(a) ||
         a.name.localeCompare(b.name),
     );
+  const spotlight = discovery && visible.find(s => s.card && selectableSource(s, kind));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="source-browser">
@@ -462,7 +498,7 @@ recentAddresses?:string[];
                       aria-label="Browse sources"
                       placeholder="Search servers"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => { setSearch(e.target.value); if (discovery) setChosen(undefined); }}
                     />
                   </div>
                   <Button
@@ -473,7 +509,7 @@ recentAddresses?:string[];
                     disabled={loading}
                     onClick={() => setRevision((v) => v + 1)}
                   >
-                    <RefreshCw className={loading ? "spin" : ""} />
+                    <RefreshCw className={loading || directoryStatus === "loading" ? "spin" : ""} />
                   </Button>
                 </div>
                 {kind === "minecraft" &&
@@ -532,10 +568,12 @@ recentAddresses?:string[];
                             void inspect(s, false);
                         }}
                       >
-                        <SourceKindIcon kind={kind} size={20} />
+                        <ServerImage src={s.card?.image} className="server-cover"
+                          fallback={<SourceKindIcon kind={kind} size={20} />} />
                         <div>
-                          <strong>{s.name}</strong>
-                          <span>{sourceDescription(s)}</span>
+                          <strong translate="no">{s.name}</strong>
+                          <span translate="no">{s.card?.creator || sourceDescription(s)}</span>
+                          {s.card?.motd && <span className="server-motd" translate="no">{s.card.motd}</span>}
                           <small
                             className={
                               s.available &&
@@ -559,7 +597,9 @@ recentAddresses?:string[];
                         </div>
                         <div className="source-browser-player-count">
                           <span>
-                            {s.onDemand &&
+                            {discovery && !totals && !countError && s.players === undefined && s.probe?.players === undefined
+                              ? "…"
+                              : s.onDemand &&
                             s.probe?.players === undefined &&
                             s.players === undefined
                               ? s.playerCountError
@@ -593,16 +633,16 @@ recentAddresses?:string[];
               </>
             )}
           </section>
-          <aside className="source-browser-details" aria-label="Source details">
+          <aside key={selected?.id} className="source-browser-details" aria-label="Source details">
             {selected ? (
               <>
-                <div className="source-browser-detail-title">
+                {selected.card ? <ServerDetails source={selected} /> : <div className="source-browser-detail-title">
                   <SourceKindIcon kind={kind} />
                   <div>
                     <h3>{selected.name}</h3>
                     <p>{selected.route ?? "NetherNet"}</p>
                   </div>
-                </div>
+                </div>}
                 <div
                   className={`source-browser-status ${p?.reachable ? "is-reachable" : ""}`}
                 >
@@ -640,7 +680,9 @@ recentAddresses?:string[];
                       : "Players"}
                   </dt>
                   <dd>
-                    {selected.onDemand &&
+                    {discovery && !totals && !countError && selected.players === undefined && p?.players === undefined
+                      ? "…"
+                      : selected.onDemand &&
                     p?.players === undefined &&
                     selected.players === undefined
                       ? selected.playerCountError
@@ -915,6 +957,13 @@ recentAddresses?:string[];
                   </Button>
                 )}
               </>
+            ) : spotlight ? (
+              <>
+                <ServerDetails key={spotlight.id} source={spotlight} />
+                <Button variant="outline" onClick={() => setChosen(spotlight.id)}>
+                  {text("Select source")} · {spotlight.name}
+                </Button>
+              </>
             ) : (
               <div className="source-browser-empty">
                 <Server />
@@ -935,6 +984,8 @@ recentAddresses?:string[];
         <DialogFooter>
           <span className="dialog-footer-note">
             {sourceNames[kind]}
+            {discovery && !loading && !error && directoryStatus === "loading" && " · Loading server details…"}
+            {discovery && !loading && !error && directoryStatus === "failed" && " · Server details unavailable. Refresh to retry."}
             {kind !== "custom"
               ? ` · ${visible.length} / ${sources.length} sources`
               : " · NetherNet"}

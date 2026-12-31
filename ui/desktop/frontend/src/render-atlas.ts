@@ -8,6 +8,13 @@ export const filteredAlphaTestChunk =
  float footprint=max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*float(textureSize(map,0).x);
  float filteredCoverage=clamp(diffuseColor.a,0.0,1.0);
  diffuseColor.a=mix(hardCoverage,filteredCoverage,smoothstep(1.0,2.0,footprint)*vAtlasTile.z);
+ #ifdef TERRAIN_FOLIAGE
+ if(vFoliage>0.5){
+   float coverage=smoothstep(0.0,0.125,diffuseColor.a);
+   float weight=vFoliage>2.5 ? 1.0 : smoothstep(1.0,2.0,footprint);
+   diffuseColor.a=mix(diffuseColor.a,coverage,weight);
+ }
+ #endif
  #else
  diffuseColor.a=hardCoverage;
  #endif`,

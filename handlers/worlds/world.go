@@ -267,10 +267,10 @@ func (w *worldsHandler) onConnect(_ *proxy.Session) bool {
 
 func (w *worldsHandler) currentWorld(fn func(world *worldstate.World)) {
 	w.worldStateMu.Lock()
+	defer w.worldStateMu.Unlock()
 	if w.worldState != nil && !messages.WorldDeleted(w.worldState.ID) {
 		fn(w.worldState)
 	}
-	w.worldStateMu.Unlock()
 }
 
 func (w *worldsHandler) setVoidGen(val bool) bool {

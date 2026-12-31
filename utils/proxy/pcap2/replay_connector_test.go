@@ -35,10 +35,17 @@ func TestLoginTransfersVoxelShapes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err = replay.handleLoginSequence(&packet.StartGame{WorldName: "Replay"}); err != nil {
+		join := protocol.ServerJoinInformation{ManagedChatJoinInfo: protocol.Option(protocol.ManagedChatJoinInfo{Enabled: true})}
+		if _, _, err = replay.handleLoginSequence(&packet.StartGame{WorldName: "Replay", LevelID: "level", ServerJoinInformation: protocol.Option(join)}); err != nil {
 			t.Fatal(err)
 		}
-		got := replay.GameData().VoxelShapes
+		data := replay.GameData()
+		info, present := data.ServerJoinInformation.Value()
+		chat, set := info.ManagedChatJoinInfo.Value()
+		if data.LevelID != "level" || !present || !set || !chat.Enabled {
+			t.Fatal("lost start game metadata")
+		}
+		got := data.VoxelShapes
 		if !handled || len(got.Shapes) != 1 || got.CustomShapeCount != 1 || !slices.Equal(got.NameMap, pk.NameMap) {
 			t.Fatalf("voxel packet handled=%v, replay shapes=%+v", handled, got)
 		}

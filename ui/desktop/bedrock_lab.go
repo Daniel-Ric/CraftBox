@@ -221,12 +221,49 @@ func (a *App) ExportBedrockSnapshot(id string) (string, error) {
 	if e != nil || name == "" {
 		return "", e
 	}
+	return saveArchive(name, func(w *os.File) error { return a.bedrockLab().Export(a.labContext(), id, w) })
+}
+
+func sampleStore() bedrocklab.Samples {
+	return bedrocklab.Samples{Dir: utils.PathCache("bedrock-samples")}
+}
+func (a *App) SampleVersions() ([]bedrocklab.SampleVersion, error) {
+	ctx, cancel := context.WithTimeout(a.labContext(), time.Minute)
+	defer cancel()
+	return bedrocklab.SampleVersions(ctx)
+}
+func (a *App) CompareSamples(from, to string) (bedrocklab.SampleReport, error) {
+	ctx, cancel := context.WithTimeout(a.labContext(), 10*time.Minute)
+	defer cancel()
+	return sampleStore().Compare(ctx, from, to)
+}
+func (a *App) PreviewSample(sha, path string) (bedrocklab.Preview, error) {
+	return sampleStore().Preview(a.labContext(), sha, path)
+}
+func (a *App) ExportSampleFile(sha, path string) (string, error) {
+	name, e := saveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: "Save sample file", DefaultFilename: utils.MakeValidFilename(filepath.Base(path))})
+	if e != nil || name == "" {
+		return "", e
+	}
+	return saveArchive(name, func(w *os.File) error { return sampleStore().SaveFile(a.labContext(), sha, path, w) })
+}
+func (a *App) ExportSampleDiff(from, to, scope string) (string, error) {
+	if scope != "all" && scope != "changed" && scope != "added" {
+		return "", errors.New("invalid diff scope")
+	}
+	name, e := saveFileDialog(a.ctx, wruntime.SaveDialogOptions{Title: "Save sample changes", DefaultFilename: "bedrock-" + scope + ".zip", Filters: []wruntime.FileFilter{{DisplayName: "ZIP archive", Pattern: "*.zip"}}})
+	if e != nil || name == "" {
+		return "", e
+	}
+	return saveArchive(name, func(w *os.File) error { return sampleStore().Export(a.labContext(), from, to, scope, w) })
+}
+func saveArchive(name string, write func(*os.File) error) (string, error) {
 	tmp, e := os.CreateTemp(filepath.Dir(name), ".craftbox-bedrock-*")
 	if e != nil {
 		return "", e
 	}
 	defer os.Remove(tmp.Name())
-	e = a.bedrockLab().Export(a.labContext(), id, tmp)
+	e = write(tmp)
 	closeErr := tmp.Close()
 	if e != nil {
 		return "", e

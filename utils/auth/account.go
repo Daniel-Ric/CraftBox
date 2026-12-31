@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -16,7 +17,6 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 	"github.com/sandertv/gophertunnel/minecraft/realms"
 	"github.com/sandertv/gophertunnel/minecraft/service"
-	nativeGatherings "github.com/sandertv/gophertunnel/minecraft/service/gatherings"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/oauth2"
 )
@@ -28,6 +28,7 @@ type Account struct {
 	playfab    atomic.Pointer[playfab.Client]
 	xblClient  atomic.Pointer[xsapi.Client]
 	mcToken    atomic.Pointer[service.Token]
+	mcTokenMu  sync.Mutex
 	realms     atomic.Pointer[realms.Client]
 	gatherings atomic.Pointer[gatherings.Service]
 }
@@ -99,6 +100,11 @@ func (account *Account) AuthService(ctx context.Context) (*service.Authorization
 }
 
 func (account *Account) MCToken(ctx context.Context) (*service.Token, error) {
+	account.mcTokenMu.Lock()
+	defer account.mcTokenMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if mcToken := account.mcToken.Load(); mcToken != nil && checkMCToken(mcToken) {
 		return mcToken, nil
 	}
@@ -142,11 +148,6 @@ func (account *Account) Gatherings(ctx context.Context) (*gatherings.Service, er
 	if err != nil {
 		return nil, err
 	}
-	source, err := account.TokenSource(ctx)
-	if err != nil {
-		return nil, err
-	}
-	gatheringsService.CatalogClient = nativeGatherings.NewClient(source)
 	account.gatherings.CompareAndSwap(nil, &gatheringsService)
 	return account.gatherings.Load(), nil
 }

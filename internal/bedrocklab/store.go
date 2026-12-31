@@ -630,6 +630,12 @@ func (s *Store) Preview(id, name string) (Preview, error) {
 	if e != nil {
 		return p, e
 	}
+	return previewBytes(p, b)
+}
+
+func previewBytes(p Preview, b []byte) (Preview, error) {
+	f := p.File
+	name := f.Path
 	p.Truncated = f.Bytes > int64(len(b))
 	p.Binary = InspectBinary(name, b, f.Bytes)
 	if !p.Truncated && p.Binary != nil && p.Binary.Format == "FMOD FSB5" {

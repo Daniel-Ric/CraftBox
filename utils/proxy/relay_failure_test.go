@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,5 +66,15 @@ func TestRelayHandlerFailureDoesNotBlameNetworkEndpoint(t *testing.T) {
 	var failure *ConnectionFailure
 	if !errors.Is(err, cause) || errors.As(err, &failure) {
 		t.Fatalf("internal failure incorrectly classified as network failure: %v", err)
+	}
+}
+
+func TestRelayPanicStopsSession(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(context.Canceled)
+	reader := &relayFailureReader{initialisationTestConn: &initialisationTestConn{ctx: ctx}, packet: &packet.SubChunkRequest{}}
+	s := &Session{ctx: ctx, cancelCtx: cancel, Server: reader, handlers: Handlers{&Handler{PacketControl: func(*Session, packet.Packet, bool) (packet.Packet, error) { panic("relay test") }}}}
+	if err := s.runProxyLoops(); err == nil || !strings.Contains(err.Error(), "relay test") {
+		t.Fatalf("panic cause: %v", err)
 	}
 }

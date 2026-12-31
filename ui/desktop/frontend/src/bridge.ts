@@ -192,7 +192,22 @@ captureSettings?:{modes?:Record<string,{address?:string;options?:Record<string,s
   commands: CommandInfo[];
   state: State;
 };
+export type ServerCard = {
+  name: string;
+  creator: string;
+  description: string;
+  image: string;
+  background: string;
+  logo: string;
+  motd: string;
+  layout: string;
+  spotlight?: boolean;
+};
+type ServerActivity = { title: string; description: string; image: string };
+export type ServerPage = ServerCard & { news: ServerActivity; activities?: ServerActivity[] };
 export type Source = {
+  experienceId?: string;
+  card?: ServerCard;
   profileId?: string;
   profileName?: string;
   onDemand?: boolean;
@@ -271,6 +286,11 @@ export type WorldRegion = {
   move: boolean;
 };
 export interface Backend {
+  SampleVersions():Promise<{name:string;sha:string}[]>;
+  CompareSamples(from:string,to:string):Promise<{files:{path:string;status:string}[]; registries:{kind:string;added:string[];removed:string[]}[];missing:string[]}>;
+  PreviewSample(sha:string,path:string):Promise<BL.LabPreview>;
+  ExportSampleFile(sha:string,path:string):Promise<string>;
+  ExportSampleDiff(from:string,to:string,scope:string):Promise<string>;
   GetBedrockSnapshots():Promise<BL.LabSnapshot[]>;
   GetBedrockSnapshot(id:string):Promise<BL.LabSnapshot>;
   QueryBedrockFiles(query:BL.LabQuery):Promise<BL.LabPage>;
@@ -491,6 +511,9 @@ SaveCaptureSettings(request:{command:string;target:string;values:Record<string,s
   }): Promise<void>;
   StopCommand(): Promise<void>;
   ListSources(kind: string): Promise<Source[]>;
+  GetSourcePlayerCounts(): Promise<Record<string, number>>;
+  GetServerDirectory(): Promise<Record<string, ServerCard>>;
+  GetServerPage(experienceId: string, layout: string): Promise<ServerPage>;
   GetMinecraftServerSources(): Promise<{profiles: MinecraftSourceProfile[]; sources: Source[]}>;
   InspectSource(target: string, connection: boolean): Promise<SourceProbe>;
   GetAccountProfile(): Promise<AccountProfile>;
