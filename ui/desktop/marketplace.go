@@ -176,10 +176,12 @@ func (a *App) GetMarketplacePlayerCounts(environment string) (map[string]int, er
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
-	store := func(id string, n int) {
+	store := func(id string, n int, authoritative bool) {
 		if n >= 0 {
 			mu.Lock()
-			counts[id] = n
+			if _, exists := counts[id]; authoritative || !exists {
+				counts[id] = n
+			}
 			mu.Unlock()
 		}
 	}
@@ -201,7 +203,7 @@ func (a *App) GetMarketplacePlayerCounts(environment string) (map[string]int, er
 		for _, source := range sources {
 			for id, n := range values {
 				if strings.EqualFold(source.ExperienceID, id.String()) {
-					store(source.ID, n)
+					store(source.ID, n, true)
 				}
 			}
 		}
@@ -223,7 +225,7 @@ func (a *App) GetMarketplacePlayerCounts(environment string) (map[string]int, er
 			defer stop()
 			result := sourceprobe.Inspect(probeCtx, source.Address, nil)
 			if result.Players != nil && result.Error == "" {
-				store(source.ID, *result.Players)
+				store(source.ID, *result.Players, false)
 			}
 		}(source)
 	}
