@@ -1054,11 +1054,23 @@ func (s *Session) playerPacketCB(pk packet.Packet, _ bool, _ time.Time, _ bool) 
 	return pk, nil
 }
 
+func (s *Session) recoverRelay(operation string) {
+	if value := recover(); value != nil {
+		err := fmt.Errorf("proxy %s panic: %v", operation, value)
+		s.cancelCtx(err)
+		logrus.WithError(err).Error("Proxy session stopped")
+		if m := diagnostics.Current(); m != nil {
+			m.Snapshot(err.Error())
+		}
+	}
+}
+
 func (s *Session) runProxyLoops() error {
 	var wg sync.WaitGroup
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
+		defer s.recoverRelay("shutdown")
 		<-s.ctx.Done()
 		_ = s.Server.Close()
 		if s.Client != nil {
@@ -1079,6 +1091,7 @@ func (s *Session) runProxyLoops() error {
 	}()
 	forward := func(toServer bool) {
 		defer wg.Done()
+		defer s.recoverRelay("forwarding")
 		err := s.proxyLoop(s.ctx, toServer)
 		if err == nil {
 			err = net.ErrClosed
