@@ -111,6 +111,7 @@ import {
   type IngameInterfaceSettings,
 } from "./ingame-interface";
 import SourcePicker from "./SourcePicker";
+import { ServerImage } from "./ServerDirectory";
 import PreferencesDialog, {
   loadWorkspacePreferences,
   applyWorkspacePreferences,
@@ -2142,14 +2143,20 @@ export default function App() {
                     placeholder="No source selected"
                   />
                   {selected && (
-                    <p className="source-summary-details">
+                    <div className="source-summary-details server-selection">
+                      <ServerImage src={selected.card?.image} className="server-cover" />
+                      <div>
+                      {selected.card?.motd && <strong translate="no">{selected.card.motd}</strong>}
                       {selected.probe?.reachable
                         ? "NetherNet reachable"
                         : (selected.route ?? "Connection not checked")}
-                      {selected.probe?.players !== undefined
-                        ? ` ? ${selected.probe.players} / ${selected.probe.maxPlayers ?? "?"} players`
+                      {selected.players !== undefined && selected.experienceId
+                        ? ` · ${selected.players.toLocaleString(formatLocale())} players`
+                        : selected.probe?.players !== undefined
+                        ? ` · ${selected.probe.players} / ${selected.probe.maxPlayers ?? "?"} players`
                         : ""}
-                    </p>
+                      </div>
+                    </div>
                   )}
                   <div className="source-summary-actions">
                     <Button
